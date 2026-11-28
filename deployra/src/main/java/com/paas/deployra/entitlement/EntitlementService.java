@@ -221,6 +221,12 @@ public class EntitlementService {
      * phải còn đủ chỗ.
      */
     public void requireCanStartService(Long userId, AppService service) {
+        if (service.getType() == AppService.Type.APP
+                && isBandwidthExceeded(userId)) {
+            throw new QuotaExceededException(
+                    EntitlementCodes.MONTHLY_BANDWIDTH_GB,
+                    "Đã hết hạn mức bandwidth của tháng này");
+        }
         if (service.getStatus() == AppService.Status.SUSPENDED) {
             throw new QuotaExceededException(EntitlementCodes.MAX_TOTAL_MEMORY_MB,
                     "Service đang bị tạm ngưng" + (service.getSuspendedReason() == null

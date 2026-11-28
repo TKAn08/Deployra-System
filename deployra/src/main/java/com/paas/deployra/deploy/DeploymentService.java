@@ -86,7 +86,6 @@ public class DeploymentService implements DeploymentServiceInterface {
     }
 
     // ---------- Vòng đời ----------
-
     @EventListener(ApplicationReadyEvent.class)
     public void start() {
         recoverOnStartup();
@@ -121,7 +120,6 @@ public class DeploymentService implements DeploymentServiceInterface {
     }
 
     // ---------- API công khai (1a) ----------
-
     @Override
     public Deployment enqueue(AppService service, Trigger trigger) {
         return doEnqueue(service, trigger, null);
@@ -199,6 +197,8 @@ public class DeploymentService implements DeploymentServiceInterface {
     }
 
     private Deployment doEnqueue(AppService service, Trigger trigger, SourceUpload upload) {
+        Long ownerId = service.getProject().getOwner().getId();
+        entitlements.requireCanStartService(ownerId, service);
         Deployment saved = tx.execute(s -> {
             // Huỷ deploy QUEUED cũ nếu có
             deployments.findFirstByServiceIdAndStatusOrderByCreatedAtDesc(service.getId(), Status.QUEUED)
@@ -220,13 +220,13 @@ public class DeploymentService implements DeploymentServiceInterface {
     }
 
     // ---------- Worker ----------
-
     private void workerLoop() {
         while (!stopped) {
             try {
                 Long id = queue.poll(500, TimeUnit.MILLISECONDS);
-                if (id != null)
+                if (id != null) {
                     runOne(id);
+                }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
@@ -238,8 +238,9 @@ public class DeploymentService implements DeploymentServiceInterface {
 
     void runOne(Long id) {
         Deployment peek = tx.execute(s -> deployments.findById(id).orElse(null));
-        if (peek == null || peek.getStatus() != Status.QUEUED)
+        if (peek == null || peek.getStatus() != Status.QUEUED) {
             return;
+        }
 
         Long serviceId = peek.getService().getId();
         ReentrantLock lock = serviceLocks.computeIfAbsent(serviceId, k -> new ReentrantLock());
@@ -250,8 +251,9 @@ public class DeploymentService implements DeploymentServiceInterface {
         }
         try {
             Deployment started = tryBeginBuilding(id);
-            if (started != null)
+            if (started != null) {
                 pipeline(started);
+            }
         } finally {
             lock.unlock();
         }
@@ -265,8 +267,9 @@ public class DeploymentService implements DeploymentServiceInterface {
     private Deployment tryBeginBuilding(Long id) {
         return tx.execute(s -> {
             Deployment d = deployments.findWithGraphById(id).orElse(null);
-            if (d == null || d.getStatus() != Status.QUEUED)
+            if (d == null || d.getStatus() != Status.QUEUED) {
                 return null;
+            }
             d.transitionTo(Status.BUILDING, clock.instant());
             d.setStartedAt(clock.instant());
             return deployments.save(d);
@@ -274,7 +277,6 @@ public class DeploymentService implements DeploymentServiceInterface {
     }
 
     // ---------- Pipeline (1c, 1d, 1e) ----------
-
     private void pipeline(Deployment d) {
         Path workDir = null;
         try {
@@ -428,7 +430,8 @@ public class DeploymentService implements DeploymentServiceInterface {
     }
 
     /**
-     * d → LIVE; deploy LIVE cũ cùng service → INACTIVE; service.status → RUNNING.
+     * d → LIVE; deploy LIVE cũ cùng service → INACTIVE; service.status →
+     * RUNNING.
      */
     private void activate(Deployment d, AppService svc) {
         tx.executeWithoutResult(s -> {
@@ -475,7 +478,6 @@ public class DeploymentService implements DeploymentServiceInterface {
     }
 
     // ---------- Ghi DB / log ----------
-
     private void save(Deployment d) {
         tx.executeWithoutResult(s -> deployments.save(d));
     }
@@ -496,8 +498,9 @@ public class DeploymentService implements DeploymentServiceInterface {
         AtomicLong lastSaveAt = new AtomicLong(System.currentTimeMillis());
         AtomicInteger pending = new AtomicInteger(0);
         return line -> {
-            if (line == null || line.isBlank())
+            if (line == null || line.isBlank()) {
                 return;
+            }
             synchronized (d) {
                 d.setBuildLog(appendLine(d.getBuildLog(), line));
                 int count = pending.incrementAndGet();
@@ -521,8 +524,9 @@ public class DeploymentService implements DeploymentServiceInterface {
     }
 
     private static void cleanup(Path dir) {
-        if (dir == null)
+        if (dir == null) {
             return;
+        }
         try (var walk = Files.walk(dir)) {
             walk.sorted(Comparator.reverseOrder()).forEach(p -> {
                 try {

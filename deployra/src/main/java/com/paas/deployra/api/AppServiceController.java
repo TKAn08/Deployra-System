@@ -20,8 +20,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Controller quản lý Service và Vòng đời runtime của container (Start/Stop/Restart/Logs/Metrics)
- * theo phân công của Người 3 (API REST) và tích hợp các lệnh ContainerRuntime của Người 1.
+ * Controller quản lý Service và Vòng đời runtime của container
+ * (Start/Stop/Restart/Logs/Metrics) theo phân công của Người 3 (API REST) và
+ * tích hợp các lệnh ContainerRuntime của Người 1.
  */
 @RestController
 public class AppServiceController {
@@ -35,8 +36,8 @@ public class AppServiceController {
             Integer memoryMb,
             Integer cpuMillicores,
             String repoUrl,
-            String branch
-    ) {
+            String branch) {
+
     }
 
     public record UpdateServiceRequest(
@@ -47,8 +48,8 @@ public class AppServiceController {
             String dockerfilePath,
             Integer memoryMb,
             Integer cpuMillicores,
-            String healthcheckPath
-    ) {
+            String healthcheckPath) {
+
     }
 
     public record ServiceResponse(
@@ -66,8 +67,8 @@ public class AppServiceController {
             String repoUrl,
             String branch,
             Instant lastActiveAt,
-            Instant createdAt
-    ) {
+            Instant createdAt) {
+
         public static ServiceResponse from(AppService s, String baseDomain) {
             String domain = (s.getSlug() != null && baseDomain != null && !baseDomain.isBlank())
                     ? "http://" + s.getSlug() + "." + baseDomain
@@ -98,8 +99,8 @@ public class AppServiceController {
             String slug,
             double cpuPercent,
             long memoryBytes,
-            long memoryMb
-    ) {
+            long memoryMb) {
+
     }
 
     private final AppServiceRepository services;
@@ -326,13 +327,14 @@ public class AppServiceController {
             dbService.stop(ownerId, serviceId);
             dbService.start(ownerId, serviceId);
         } else {
+            if (ownerId != null) {
+                entitlements.requireCanStartService(ownerId, s);
+            }
             try {
                 runtime.stop(s);
             } catch (Exception ignored) {
             }
-            if (ownerId != null) {
-                entitlements.requireCanStartService(ownerId, s);
-            }
+
             runtime.start(s);
             s.setStatus(AppService.Status.RUNNING);
             s.setLastActiveAt(Instant.now());
