@@ -22,27 +22,26 @@ public class ServiceApiService {
     private final DeploymentRepository deployments;
     private final EntitlementService entitlements;
     private final ProjectApiService projects;
-    private final CurrentUser currentUser;
 
     public ServiceApiService(AppServiceRepository services,
-                             DeploymentRepository deployments,
-                             EntitlementService entitlements,
-                             ProjectApiService projects,
-                             CurrentUser currentUser) {
+            DeploymentRepository deployments,
+            EntitlementService entitlements,
+            ProjectApiService projects) {
         this.services = services;
         this.deployments = deployments;
         this.entitlements = entitlements;
         this.projects = projects;
-        this.currentUser = currentUser;
     }
 
     @Transactional
-    public ServiceDtos.Summary create(Long projectId, ServiceDtos.CreateRequest request) {
-        User owner = currentUser.require();
-        Project project = projects.requireOwned(projectId);
-        AppService.Type type = request.type() == null ? AppService.Type.APP : request.type();
+    public ServiceDtos.Summary create(Long projectId, Long userId, ServiceDtos.CreateRequest request) {
+        Project project = projects.requireOwned(projectId, userId);
+        AppService.Type type = request.type() == null
+                ? AppService.Type.APP
+                : request.type();
         int memoryMb = request.memoryMb() == null ? 256 : request.memoryMb();
-        entitlements.requireCanCreateService(owner.getId(), type, memoryMb);
+
+        entitlements.requireCanCreateService(userId, type, memoryMb);
 
         AppService service = new AppService();
         service.setProject(project);
@@ -70,8 +69,8 @@ public class ServiceApiService {
     }
 
     @Transactional(readOnly = true)
-    public ServiceDtos.Detail get(Long id) {
-        AppService service = requireOwned(id);
+    public ServiceDtos.Detail get(Long id, Long userId) {
+        AppService service = requireOwned(id, userId);
         return new ServiceDtos.Detail(
                 service.getId(),
                 service.getProject().getId(),
@@ -94,16 +93,16 @@ public class ServiceApiService {
     }
 
     @Transactional(readOnly = true)
-    public List<DeploymentDtos.View> listDeployments(Long serviceId) {
-        requireOwned(serviceId);
+    public List<DeploymentDtos.View> listDeployments(Long serviceId, Long userId) {
+        requireOwned(serviceId, userId);
         return deployments.findByServiceIdOrderByCreatedAtDesc(serviceId).stream()
                 .map(this::toView)
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public DeploymentDtos.View latestDeployment(Long serviceId) {
-        requireOwned(serviceId);
+    public DeploymentDtos.View latestDeployment(Long serviceId, Long userId) {
+        requireOwned(serviceId, userId);
         List<Deployment> list = deployments.findByServiceIdOrderByCreatedAtDesc(serviceId);
         if (list.isEmpty()) {
             throw new ApiNotFoundException("Chưa có lần deploy nào");
@@ -112,14 +111,14 @@ public class ServiceApiService {
     }
 
     /**
-     * Ghi một deployment vào hàng đợi. Engine (Người 1) chưa gắn nên log ghi rõ trạng thái chờ.
+     * Ghi một deployment vào hàng đợi. Engine (Người 1) chưa gắn nên log ghi rõ
+     * trạng thái chờ.
      */
     @Transactional
-    public DeploymentDtos.View enqueueDeploy(Long serviceId) {
-        User owner = currentUser.require();
-        AppService service = requireOwned(serviceId);
-        entitlements.requireCanBuild(owner.getId());
-        entitlements.requireCanStartService(owner.getId(), service);
+    public DeploymentDtos.View enqueueDeploy(Long serviceId, Long userId) {
+        AppService service = requireOwned(serviceId, userId);
+        entitlements.requireCanBuild(userId);
+        entitlements.requireCanStartService(userId, service);
 
         Deployment deployment = new Deployment();
         deployment.setService(service);
@@ -136,16 +135,14 @@ public class ServiceApiService {
         return toView(deployment);
     }
 
-    private AppService requireOwned(Long id) {
-        User owner = currentUser.require();
-        AppService service = services.findById(id)
-                .orElseThrow(() -> new ApiNotFoundException("Không tìm thấy service"));
-        if (service.getDeletedAt() != null
-                || service.getProject().getDeletedAt() != null
-                || !service.getProject().getOwner().getId().equals(owner.getId())) {
-            throw new ApiNotFoundException("Không tìm thấy service");
+    private AppService requireOwned(Long serviceId, Long userId) {
+        if (userId == null) {
+            throw new ApiUnauthorizedException("Chưa đăng nhập");
         }
-        return service;
+
+        return services.findByIdAndProjectOwnerIdAndDeletedAtIsNull(serviceId, userId)
+                .filter(service -> service.getProject().getDeletedAt() == null)
+                .orElseThrow(() -> new ApiNotFoundException("Không tìm thấy service"));
     }
 
     private ServiceDtos.Summary toSummary(AppService service) {

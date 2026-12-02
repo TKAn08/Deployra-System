@@ -23,7 +23,6 @@ BASE_DOMAIN="deployra.example.com"          # service có URL https://{slug}.BAS
 APP_DOMAIN="api.deployra.example.com"       # địa chỉ API của hệ thống
 ACME_EMAIL="admin@example.com"              # email nhận thông báo của Let's Encrypt
 AWS_REGION="ap-southeast-1"
-ADMIN_EMAILS="demo@deployra.local"          # email admin, phân tách bằng dấu phẩy
 APP_DIR="/opt/deployra-system"
 # Repo private: dùng deploy key hoặc token đọc từ SSM Parameter Store,
 # KHÔNG ghi token thẳng vào file này hay vào repo.
@@ -77,7 +76,6 @@ BASE_DOMAIN=${BASE_DOMAIN}
 APP_DOMAIN=${APP_DOMAIN}
 ACME_EMAIL=${ACME_EMAIL}
 AWS_REGION=${AWS_REGION}
-DEPLOYRA_ADMIN_EMAILS=${ADMIN_EMAILS}
 # Khi pom.xml đã có Flyway (xem infra/flyway-checklist.md) thì đổi thành:
 #   DDL_AUTO=validate  và  SPRING_PROFILES_ACTIVE=prod
 DDL_AUTO=update

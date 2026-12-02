@@ -16,11 +16,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Nghiệp vụ cho trang admin. Chỉ đọc/ghi qua repository sẵn có, không đổi entity. */
+/**
+ * Nghiệp vụ cho trang admin. Chỉ đọc/ghi qua repository sẵn có, không đổi
+ * entity.
+ */
 @Service
 public class AdminApiService {
 
     public record KeyView(String code, String description, String unit) {
+
     }
 
     private final UserRepository users;
@@ -28,20 +32,17 @@ public class AdminApiService {
     private final AppServiceRepository services;
     private final UserEntitlementOverrideRepository overrides;
     private final EntitlementKeyRepository keys;
-    private final AdminProperties adminProperties;
 
     public AdminApiService(UserRepository users,
-                           ProjectRepository projects,
-                           AppServiceRepository services,
-                           UserEntitlementOverrideRepository overrides,
-                           EntitlementKeyRepository keys,
-                           AdminProperties adminProperties) {
+            ProjectRepository projects,
+            AppServiceRepository services,
+            UserEntitlementOverrideRepository overrides,
+            EntitlementKeyRepository keys) {
         this.users = users;
         this.projects = projects;
         this.services = services;
         this.overrides = overrides;
         this.keys = keys;
-        this.adminProperties = adminProperties;
     }
 
     @Transactional(readOnly = true)
@@ -68,7 +69,7 @@ public class AdminApiService {
     @Transactional
     public AdminDtos.UserRow setActive(Long id, boolean active) {
         User user = requireUser(id);
-        if (!active && adminProperties.isAdmin(user.getEmail())) {
+        if (!active && user.getRole() == User.Role.ROLE_ADMIN) {
             throw new IllegalArgumentException("Không thể khoá tài khoản admin");
         }
         user.setIsActive(active);
@@ -108,16 +109,16 @@ public class AdminApiService {
         return services.findAll(Sort.by(Sort.Direction.DESC, "id")).stream()
                 .filter(s -> s.getDeletedAt() == null)
                 .map(s -> new AdminDtos.ServiceRow(
-                        s.getId(),
-                        s.getName(),
-                        s.getSlug(),
-                        s.getProject().getOwner().getEmail(),
-                        s.getProject().getId(),
-                        s.getProject().getName(),
-                        s.getType(),
-                        s.getStatus(),
-                        s.getSuspendedReason(),
-                        s.getMemoryMb()))
+                s.getId(),
+                s.getName(),
+                s.getSlug(),
+                s.getProject().getOwner().getEmail(),
+                s.getProject().getId(),
+                s.getProject().getName(),
+                s.getType(),
+                s.getStatus(),
+                s.getSuspendedReason(),
+                s.getMemoryMb()))
                 .toList();
     }
 
@@ -141,7 +142,7 @@ public class AdminApiService {
                 user.getIsActive(),
                 user.getSubscriptionPlan() == null ? "free" : user.getSubscriptionPlan().getCode(),
                 user.getCreatedAt(),
-                adminProperties.isAdmin(user.getEmail()));
+                user.getRole() == User.Role.ROLE_ADMIN);
     }
 
     private AdminDtos.OverrideView toView(UserEntitlementOverride o) {

@@ -14,66 +14,56 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** API admin. Mọi endpoint gọi AdminGuard trước; email phải nằm trong DEPLOYRA_ADMIN_EMAILS. */
+/** API quản trị dành cho tài khoản có ROLE_ADMIN. */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
 
-    private final AdminGuard guard;
     private final AdminApiService admin;
 
-    public AdminController(AdminGuard guard, AdminApiService admin) {
-        this.guard = guard;
+    public AdminController(AdminApiService admin) {
         this.admin = admin;
     }
 
     @GetMapping("/overview")
     public AdminDtos.Overview overview() {
-        guard.requireAdmin();
         return admin.overview();
     }
 
     @GetMapping("/users")
     public List<AdminDtos.UserRow> users() {
-        guard.requireAdmin();
         return admin.listUsers();
     }
 
     @GetMapping("/users/{id}")
     public AdminDtos.UserDetail user(@PathVariable Long id) {
-        guard.requireAdmin();
         return admin.userDetail(id);
     }
 
     @PatchMapping("/users/{id}/active")
     public AdminDtos.UserRow setActive(@PathVariable Long id, @RequestBody AdminDtos.ActiveRequest request) {
-        guard.requireAdmin();
         return admin.setActive(id, request.active());
     }
 
     @PutMapping("/users/{id}/overrides")
     public AdminDtos.OverrideView saveOverride(@PathVariable Long id,
                                                @Valid @RequestBody AdminDtos.OverrideRequest request) {
-        guard.requireAdmin();
         return admin.saveOverride(id, request);
     }
 
     @DeleteMapping("/users/{id}/overrides/{key}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteOverride(@PathVariable Long id, @PathVariable String key) {
-        guard.requireAdmin();
         admin.deleteOverride(id, key);
     }
 
     @GetMapping("/services")
     public List<AdminDtos.ServiceRow> services() {
-        guard.requireAdmin();
         return admin.listServices();
     }
 
     @GetMapping("/entitlement-keys")
     public List<AdminApiService.KeyView> keys() {
-        guard.requireAdmin();
         return admin.listKeys();
     }
 }
