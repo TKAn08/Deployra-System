@@ -10,7 +10,10 @@ export function ProjectDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [sourceMode, setSourceMode] = useState<"GIT" | "ZIP">("GIT");
   const [repoUrl, setRepoUrl] = useState("");
+  const [zipFile, setZipFile] = useState<File | null>(null);
+  const [creating, setCreating] = useState(false);
   const [type, setType] = useState<"APP" | "DATABASE">("APP");
 
   async function load() {
@@ -31,21 +34,39 @@ export function ProjectDetailPage() {
 
   async function createService(event: FormEvent) {
     event.preventDefault();
+    setCreating(true);
+    setError(null);
     try {
-      await api<ServiceSummary>(`/api/projects/${projectId}/services`, {
+      const created = await api<ServiceSummary>(`/api/projects/${projectId}/services`, {
         method: "POST",
         body: JSON.stringify({
           name,
           type,
-          repoUrl: repoUrl || null,
+          repoUrl: type === "APP" && sourceMode === "GIT" ? repoUrl || null : null,
         }),
       });
+      if (type === "APP" && sourceMode === "ZIP" && zipFile) {
+        const form = new FormData();
+        form.append("file", zipFile);
+        const upload = await api<{ uploadId: number }>(`/api/services/${created.id}/uploads`, {
+          method: "POST",
+          body: form,
+        });
+        await api(`/api/services/${created.id}/deployments`, {
+          method: "POST",
+          body: JSON.stringify({ uploadId: upload.uploadId }),
+        });
+      }
       setOpen(false);
       setName("");
       setRepoUrl("");
+      setZipFile(null);
+      setSourceMode("GIT");
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không tạo được service");
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -152,20 +173,61 @@ export function ProjectDetailPage() {
                 <option value="DATABASE">Database</option>
               </select>
             </div>
-            <div className="field">
-              <label htmlFor="repo">Git URL (tuỳ chọn)</label>
-              <input
-                id="repo"
-                value={repoUrl}
-                onChange={(event) => setRepoUrl(event.target.value)}
-                placeholder="https://github.com/..."
-              />
-            </div>
+            {type === "APP" ? (
+              <>
+                <div className="field">
+                  <label>Nguồn mã (tuỳ chọn)</label>
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className={sourceMode === "GIT" ? "btn" : "btn secondary"}
+                      onClick={() => setSourceMode("GIT")}
+                    >
+                      Git URL
+                    </button>
+                    <button
+                      type="button"
+                      className={sourceMode === "ZIP" ? "btn" : "btn secondary"}
+                      onClick={() => setSourceMode("ZIP")}
+                    >
+                      Upload file .zip
+                    </button>
+                  </div>
+                </div>
+                {sourceMode === "GIT" ? (
+                  <div className="field">
+                    <label htmlFor="repo">Git URL (tuỳ chọn)</label>
+                    <input
+                      id="repo"
+                      value={repoUrl}
+                      onChange={(event) => setRepoUrl(event.target.value)}
+                      placeholder="https://github.com/..."
+                    />
+                  </div>
+                ) : (
+                  <div className="field">
+                    <label htmlFor="svc-zip">Chọn file .zip (hoặc .html)</label>
+                    <input
+                      id="svc-zip"
+                      type="file"
+                      accept=".zip,.html,.htm"
+                      disabled={creating}
+                      onChange={(event) => setZipFile(event.target.files?.[0] ?? null)}
+                    />
+                    {zipFile ? (
+                      <p className="muted" style={{ fontSize: 12.5, marginTop: 6 }}>
+                        {zipFile.name} · {(zipFile.size / 1024).toFixed(1)} KB
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+              </>
+            ) : null}
             <div className="btn-row">
-              <button className="btn" type="submit">
-                Tạo
+              <button className="btn" type="submit" disabled={creating}>
+                {creating ? "Đang tạo..." : "Tạo"}
               </button>
-              <button className="btn secondary" type="button" onClick={() => setOpen(false)}>
+              <button className="btn secondary" type="button" disabled={creating} onClick={() => setOpen(false)}>
                 Huỷ
               </button>
             </div>

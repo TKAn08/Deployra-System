@@ -55,7 +55,11 @@ export function QuotaPage() {
       if (mocked) {
         setMessage(`(mock) Đã giả lập mua "${addon.name}".`);
       } else {
-        await purchaseAddon(addon.id);
+        const res = await purchaseAddon(addon.id);
+        if (res.paymentUrl) {
+          window.location.href = res.paymentUrl;
+          return;
+        }
         setMessage(`Đã mua "${addon.name}".`);
         await load();
       }
@@ -133,7 +137,7 @@ export function QuotaPage() {
       ) : null}
 
       <h2>Mua thêm</h2>
-      <p className="muted">Chỉ gói trả phí mới mua được add-on. Thanh toán đang giả lập.</p>
+      <p className="muted">Chỉ gói trả phí mới mua được add-on. Thanh toán qua cổng VNPay.</p>
       <div className="addon-grid">
         {addons.map((addon) => (
           <article key={addon.id} className="card addon-card">

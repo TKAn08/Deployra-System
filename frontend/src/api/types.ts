@@ -1,3 +1,9 @@
+export type LoginResponse = {
+  accessToken: string;
+  expiresIn: number;
+  role: string;
+};
+
 export type Me = {
   id: number;
   email: string;
@@ -52,6 +58,7 @@ export type ServiceDetail = {
   healthcheckPath: string | null;
   memoryMb: number;
   cpuMillicores: number;
+  accessUrl?: string | null;
   suspendedReason: string | null;
   lastActiveAt: string | null;
   createdAt: string;
@@ -114,12 +121,23 @@ export type QuotaReport = {
   activeAddons: QuotaAddon[];
 };
 
+export type PaymentResponse = {
+  paymentId: number;
+  planCode: string;
+  amount: number;
+  currency: string;
+  status: string;
+  paymentUrl: string;
+};
+
 export type PurchaseResponse = {
   paymentId: number;
   addonId: number;
   expiresAt: string;
   amount: number;
   currency: string;
+  status?: string;
+  paymentUrl?: string;
 };
 
 export type AdminOverview = {

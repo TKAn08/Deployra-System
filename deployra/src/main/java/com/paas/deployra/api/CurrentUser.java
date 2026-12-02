@@ -40,6 +40,11 @@ public class CurrentUser {
         if (authentication != null
                 && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken)) {
+            Object principal = authentication.getPrincipal();
+            if (principal instanceof Long userId) {
+                return users.findById(userId)
+                        .orElseThrow(() -> new ApiUnauthorizedException("Không tìm thấy tài khoản"));
+            }
             return users.findByEmail(authentication.getName())
                     .orElseThrow(() -> new ApiUnauthorizedException("Không tìm thấy tài khoản"));
         }

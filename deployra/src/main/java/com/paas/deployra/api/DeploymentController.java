@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -56,23 +57,29 @@ public class DeploymentController {
     }
 
     @PostMapping
-    public ResponseEntity<DeployResponse> deploy(@PathVariable Long serviceId,
+    public ResponseEntity<DeployResponse> deploy(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long serviceId,
             @RequestParam(required = false) Long userId,
             @RequestBody(required = false) DeployRequest request) {
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
         Long uploadId = request == null ? null : request.uploadId();
         if (uploadId != null && uploadId <= 0) {
             throw new InvalidRequestException("uploadId không hợp lệ");
         }
         Deployment deployment = (uploadId != null)
-                ? uploads.deployUpload(userId, serviceId, uploadId)
-                : uploads.deployFromGit(userId, serviceId);
+                ? uploads.deployUpload(effectiveUserId, serviceId, uploadId)
+                : uploads.deployFromGit(effectiveUserId, serviceId);
         return ResponseEntity.accepted().body(DeployResponse.from(deployment));
     }
 
     @GetMapping
-    public List<DeploymentQueryService.Summary> list(@PathVariable Long serviceId,
+    public List<DeploymentQueryService.Summary> list(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long serviceId,
             @RequestParam(required = false) Long userId) {
-        return query.list(userId, serviceId);
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
+        return query.list(effectiveUserId, serviceId);
     }
 
     /**
@@ -82,11 +89,14 @@ public class DeploymentController {
      * {@code finished} là true và {@code moreLog} là false.
      */
     @GetMapping("/{deploymentId}")
-    public DeploymentQueryService.Detail get(@PathVariable Long serviceId,
+    public DeploymentQueryService.Detail get(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long serviceId,
             @PathVariable Long deploymentId,
             @RequestParam(required = false) Long userId,
             @RequestParam(defaultValue = "0") int offset) {
-        return query.get(userId, serviceId, deploymentId, offset);
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
+        return query.get(effectiveUserId, serviceId, deploymentId, offset);
     }
 
     /**
@@ -94,13 +104,16 @@ public class DeploymentController {
      * build lại).
      */
     @PostMapping("/{deploymentId}/rollback")
-    public ResponseEntity<DeployResponse> rollback(@PathVariable Long serviceId,
+    public ResponseEntity<DeployResponse> rollback(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long serviceId,
             @PathVariable Long deploymentId,
             @RequestParam(required = false) Long userId) {
         if (deploymentId == null || deploymentId <= 0) {
             throw new InvalidRequestException("deploymentId không hợp lệ");
         }
-        Deployment rollbackDeployment = deploymentService.rollbackById(userId, serviceId, deploymentId);
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
+        Deployment rollbackDeployment = deploymentService.rollbackById(effectiveUserId, serviceId, deploymentId);
         return ResponseEntity.accepted().body(DeployResponse.from(rollbackDeployment));
     }
 
@@ -108,7 +121,12 @@ public class DeploymentController {
      * Dọn các image cũ của service vượt quá hạn mức {@code deployments_retained}.
      */
     @PostMapping("/prune")
-    public PruneResponse prune(@PathVariable Long serviceId) {
+    public PruneResponse prune(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long serviceId) {
+        if (authUserId != null) {
+            query.list(authUserId, serviceId);
+        }
         ImagePruner.PruneResult result = imagePruner.pruneService(serviceId);
         return new PruneResponse(serviceId, result.prunedCount(), result.removedImages());
     }

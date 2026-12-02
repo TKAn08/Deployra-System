@@ -7,6 +7,7 @@ import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -50,25 +51,29 @@ public class EnvVariableController {
 
     @PutMapping
     public ResponseEntity<EnvResponse> setEnv(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @RequestBody EnvRequest request) {
-        boolean created = envVars.setForUser(null, serviceId, request.key(), request.value());
+        boolean created = envVars.setForUser(authUserId, serviceId, request.key(), request.value());
         return ResponseEntity
                 .status(created ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(new EnvResponse(request.key(), created));
     }
 
     @GetMapping
-    public EnvListResponse listEnv(@PathVariable Long serviceId) {
-        Set<String> keys = envVars.keysOfForUser(null, serviceId);
+    public EnvListResponse listEnv(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long serviceId) {
+        Set<String> keys = envVars.keysOfForUser(authUserId, serviceId);
         return new EnvListResponse(List.copyOf(keys));
     }
 
     @DeleteMapping("/{key}")
     public ResponseEntity<Void> deleteEnv(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @PathVariable String key) {
-        envVars.deleteForUser(null, serviceId, key);
+        envVars.deleteForUser(authUserId, serviceId, key);
         return ResponseEntity.noContent().build(); // 204 idempotent
     }
 }

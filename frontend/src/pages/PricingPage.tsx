@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { listAddons, listPlans } from "../api/catalog";
+import { useNavigate } from "react-router-dom";
+import { listAddons, listPlans, subscribePlan } from "../api/catalog";
+import { ApiError } from "../api/client";
 import type { AddonView, PlanView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 
@@ -52,9 +54,11 @@ function formatPrice(plan: PlanView) {
 
 export function PricingPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [plans, setPlans] = useState<PlanView[]>([]);
   const [addons, setAddons] = useState<AddonView[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [subscribing, setSubscribing] = useState<string | null>(null);
 
   useEffect(() => {
     void listPlans()
@@ -64,6 +68,25 @@ export function PricingPage() {
       .then(setAddons)
       .catch(() => setAddons([]));
   }, []);
+
+  async function subscribe(plan: PlanView) {
+    if (!user) {
+      navigate("/login", { state: { from: "/pricing" } });
+      return;
+    }
+    setSubscribing(plan.code);
+    setError(null);
+    try {
+      const res = await subscribePlan(plan.code);
+      if (res.paymentUrl) {
+        window.location.href = res.paymentUrl;
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không tạo được giao dịch thanh toán");
+    } finally {
+      setSubscribing(null);
+    }
+  }
 
   return (
     <section>
@@ -90,8 +113,20 @@ export function PricingPage() {
                   </li>
                 ))}
               </ul>
-              <button className="btn secondary" type="button" disabled style={{ width: "100%" }}>
-                {current ? "Gói hiện tại" : "Chọn gói (chờ thanh toán)"}
+              <button
+                className={current || Number(plan.price) === 0 ? "btn secondary" : "btn"}
+                type="button"
+                disabled={current || Number(plan.price) === 0 || subscribing === plan.code}
+                onClick={() => void subscribe(plan)}
+                style={{ width: "100%" }}
+              >
+                {current
+                  ? "Gói hiện tại"
+                  : subscribing === plan.code
+                    ? "Đang chuyển VNPay..."
+                    : Number(plan.price) === 0
+                      ? "Gói mặc định"
+                      : "Chọn gói & thanh toán"}
               </button>
             </article>
           );

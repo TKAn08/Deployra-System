@@ -3,6 +3,7 @@ package com.paas.deployra.api;
 import com.paas.deployra.deploy.DatabaseProvisionService;
 import com.paas.deployra.runtime.DatabaseRuntime;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -31,9 +32,11 @@ public class DatabaseController {
      */
     @PostMapping("/provision")
     public ResponseEntity<DatabaseProvisionService.DatabaseConnectionInfo> provision(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @RequestParam(required = false) Long userId) {
-        DatabaseProvisionService.DatabaseConnectionInfo info = dbService.provision(userId, serviceId);
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
+        DatabaseProvisionService.DatabaseConnectionInfo info = dbService.provision(effectiveUserId, serviceId);
         return ResponseEntity.ok(info);
     }
 
@@ -42,9 +45,11 @@ public class DatabaseController {
      */
     @PostMapping("/stop")
     public ResponseEntity<Map<String, String>> stop(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @RequestParam(required = false) Long userId) {
-        dbService.stop(userId, serviceId);
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
+        dbService.stop(effectiveUserId, serviceId);
         return ResponseEntity.ok(Map.of("status", "STOPPED"));
     }
 
@@ -53,9 +58,11 @@ public class DatabaseController {
      */
     @PostMapping("/start")
     public ResponseEntity<DatabaseProvisionService.DatabaseConnectionInfo> start(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @RequestParam(required = false) Long userId) {
-        DatabaseProvisionService.DatabaseConnectionInfo info = dbService.start(userId, serviceId);
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
+        DatabaseProvisionService.DatabaseConnectionInfo info = dbService.start(effectiveUserId, serviceId);
         return ResponseEntity.ok(info);
     }
 
@@ -64,9 +71,11 @@ public class DatabaseController {
      */
     @GetMapping("/info")
     public ResponseEntity<DatabaseProvisionService.DatabaseConnectionInfo> getInfo(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @RequestParam(required = false) Long userId) {
-        DatabaseProvisionService.DatabaseConnectionInfo info = dbService.getConnectionInfo(userId, serviceId);
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
+        DatabaseProvisionService.DatabaseConnectionInfo info = dbService.getConnectionInfo(effectiveUserId, serviceId);
         return ResponseEntity.ok(info);
     }
 
@@ -76,10 +85,12 @@ public class DatabaseController {
      */
     @PostMapping("/link/{targetAppId}")
     public ResponseEntity<Map<String, Object>> linkToApp(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @PathVariable Long targetAppId,
             @RequestParam(required = false) Long userId) {
-        boolean linked = dbService.linkToApp(userId, serviceId, targetAppId);
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
+        boolean linked = dbService.linkToApp(effectiveUserId, serviceId, targetAppId);
         return ResponseEntity.ok(Map.of(
                 "linked", linked,
                 "databaseServiceId", serviceId,
@@ -93,13 +104,15 @@ public class DatabaseController {
      */
     @GetMapping("/logs")
     public ResponseEntity<Map<String, String>> logs(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @RequestParam(defaultValue = "100") int lines,
             @RequestParam(required = false) Long userId) {
-        var service = (userId == null)
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
+        var service = (effectiveUserId == null)
                 ? services.findById(serviceId).filter(s -> s.getDeletedAt() == null)
                 .orElseThrow(() -> new com.paas.deployra.common.NotFoundException("Không tìm thấy service"))
-                : services.findByIdAndProjectOwnerIdAndDeletedAtIsNull(serviceId, userId)
+                : services.findByIdAndProjectOwnerIdAndDeletedAtIsNull(serviceId, effectiveUserId)
                 .orElseThrow(() -> new com.paas.deployra.common.NotFoundException("Không tìm thấy service"));
 
         String logOutput = runtime.logs(service, lines);

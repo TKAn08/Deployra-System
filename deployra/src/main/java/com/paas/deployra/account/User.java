@@ -65,7 +65,7 @@ public class User {
     private Instant lastLogin;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 20)
+    @Column(name = "role", nullable = false, length = 20, columnDefinition = "varchar(20) not null default 'ROLE_USER'")
     private Role role = Role.ROLE_USER;
 
     @PrePersist

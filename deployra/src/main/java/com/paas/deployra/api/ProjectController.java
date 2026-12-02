@@ -11,6 +11,7 @@ import com.paas.deployra.paas.Project;
 import com.paas.deployra.paas.ProjectRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -93,9 +94,12 @@ public class ProjectController {
      * Liệt kê danh sách project của người dùng.
      */
     @GetMapping
-    public List<ProjectResponse> list(@RequestParam(required = false) Long userId) {
-        List<Project> list = (userId != null)
-                ? projects.findByOwnerIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId)
+    public List<ProjectResponse> list(
+            @AuthenticationPrincipal Long authUserId,
+            @RequestParam(required = false) Long userId) {
+        Long effectiveUserId = authUserId != null ? authUserId : userId;
+        List<Project> list = (effectiveUserId != null)
+                ? projects.findByOwnerIdAndDeletedAtIsNullOrderByCreatedAtDesc(effectiveUserId)
                 : projects.findAll().stream()
                         .filter(p -> p.getDeletedAt() == null)
                         .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
@@ -113,10 +117,10 @@ public class ProjectController {
      * Xem thông tin chi tiết của 1 project kèm danh sách services.
      */
     @GetMapping("/{projectId}")
-    public ProjectDetailResponse get(@PathVariable Long projectId) {
-        Project project = projects.findById(projectId)
-                .filter(p -> p.getDeletedAt() == null)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy project với id: " + projectId));
+    public ProjectDetailResponse get(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long projectId) {
+        Project project = requireProject(projectId, authUserId);
 
         List<AppService> serviceList = services.findByProjectIdAndDeletedAtIsNull(projectId);
         return ProjectDetailResponse.from(project, serviceList);
@@ -127,11 +131,13 @@ public class ProjectController {
      */
     @PostMapping
     @Transactional
-    public ResponseEntity<ProjectResponse> create(@RequestBody CreateProjectRequest request) {
+    public ResponseEntity<ProjectResponse> create(
+            @AuthenticationPrincipal Long authUserId,
+            @RequestBody CreateProjectRequest request) {
         if (request == null || request.name() == null || request.name().isBlank()) {
             throw new InvalidRequestException("Tên project không được để trống");
         }
-        User owner = resolveUser(request.userId());
+        User owner = resolveUser(authUserId != null ? authUserId : request.userId());
         entitlements.requireCanCreateProject(owner.getId());
 
         Project project = new Project();
@@ -147,14 +153,15 @@ public class ProjectController {
      */
     @PutMapping("/{projectId}")
     @Transactional
-    public ProjectResponse update(@PathVariable Long projectId, @RequestBody UpdateProjectRequest request) {
+    public ProjectResponse update(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long projectId,
+            @RequestBody UpdateProjectRequest request) {
         if (request == null || request.name() == null || request.name().isBlank()) {
             throw new InvalidRequestException("Tên project không được để trống");
         }
 
-        Project project = projects.findById(projectId)
-                .filter(p -> p.getDeletedAt() == null)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy project với id: " + projectId));
+        Project project = requireProject(projectId, authUserId);
 
         project.setName(request.name().trim());
         Project saved = projects.save(project);
@@ -168,10 +175,10 @@ public class ProjectController {
      */
     @DeleteMapping("/{projectId}")
     @Transactional
-    public ResponseEntity<Void> delete(@PathVariable Long projectId) {
-        Project project = projects.findById(projectId)
-                .filter(p -> p.getDeletedAt() == null)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy project với id: " + projectId));
+    public ResponseEntity<Void> delete(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long projectId) {
+        Project project = requireProject(projectId, authUserId);
 
         Instant now = Instant.now();
         project.setDeletedAt(now);
@@ -184,6 +191,13 @@ public class ProjectController {
         }
 
         return ResponseEntity.noContent().build();
+    }
+
+    private Project requireProject(Long projectId, Long authUserId) {
+        return projects.findById(projectId)
+                .filter(p -> p.getDeletedAt() == null)
+                .filter(p -> authUserId == null || (p.getOwner() != null && p.getOwner().getId().equals(authUserId)))
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy project với id: " + projectId));
     }
 
     private User resolveUser(Long userId) {

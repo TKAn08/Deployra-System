@@ -9,6 +9,7 @@ import com.paas.deployra.paas.AppServiceRepository;
 import com.paas.deployra.paas.Deployment;
 import com.paas.deployra.paas.DeploymentRepository;
 import com.paas.deployra.paas.Project;
+import com.paas.deployra.paas.SourceUploadService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,17 +24,20 @@ public class ServiceApiService {
     private final EntitlementService entitlements;
     private final ProjectApiService projects;
     private final CurrentUser currentUser;
+    private final SourceUploadService sourceUploadService;
 
     public ServiceApiService(AppServiceRepository services,
                              DeploymentRepository deployments,
                              EntitlementService entitlements,
                              ProjectApiService projects,
-                             CurrentUser currentUser) {
+                             CurrentUser currentUser,
+                             SourceUploadService sourceUploadService) {
         this.services = services;
         this.deployments = deployments;
         this.entitlements = entitlements;
         this.projects = projects;
         this.currentUser = currentUser;
+        this.sourceUploadService = sourceUploadService;
     }
 
     @Transactional
@@ -112,27 +116,13 @@ public class ServiceApiService {
     }
 
     /**
-     * Ghi một deployment vào hàng đợi. Engine (Người 1) chưa gắn nên log ghi rõ trạng thái chờ.
+     * Kích hoạt deploy từ Git repo qua deploy engine thật.
      */
     @Transactional
     public DeploymentDtos.View enqueueDeploy(Long serviceId) {
         User owner = currentUser.require();
-        AppService service = requireOwned(serviceId);
-        entitlements.requireCanBuild(owner.getId());
-        entitlements.requireCanStartService(owner.getId(), service);
-
-        Deployment deployment = new Deployment();
-        deployment.setService(service);
-        deployment.setStatus(Deployment.Status.QUEUED);
-        deployment.setTrigger(Deployment.Trigger.MANUAL);
-        deployment.setSourceType(service.getRepoUrl() == null || service.getRepoUrl().isBlank()
-                ? Deployment.SourceType.ZIP : Deployment.SourceType.GIT);
-        deployment.setBuildLog("""
-                [%s] Đã xếp hàng deploy cho service %s (%s).
-                Deploy engine chưa được gắn — Người 1 sẽ chuyển QUEUED → BUILDING → LIVE.
-                Frontend đang poll log mỗi 1,5 giây.
-                """.formatted(Instant.now(), service.getName(), service.getSlug()));
-        deployments.save(deployment);
+        requireOwned(serviceId);
+        Deployment deployment = sourceUploadService.deployFromGit(owner.getId(), serviceId);
         return toView(deployment);
     }
 

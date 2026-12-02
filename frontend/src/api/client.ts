@@ -1,14 +1,14 @@
-const AUTH_KEY = "deployra.basic";
+const AUTH_KEY = "deployra.token";
 
-export function saveCredentials(email: string, password: string) {
-  sessionStorage.setItem(AUTH_KEY, btoa(`${email}:${password}`));
+export function saveToken(token: string) {
+  sessionStorage.setItem(AUTH_KEY, token);
 }
 
-export function clearCredentials() {
+export function clearToken() {
   sessionStorage.removeItem(AUTH_KEY);
 }
 
-export function hasCredentials() {
+export function hasToken() {
   return Boolean(sessionStorage.getItem(AUTH_KEY));
 }
 
@@ -27,7 +27,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   const token = sessionStorage.getItem(AUTH_KEY);
   if (token) {
-    headers.set("Authorization", `Basic ${token}`);
+    headers.set("Authorization", `Bearer ${token}`);
   }
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");

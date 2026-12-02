@@ -7,8 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, clearCredentials, hasCredentials, saveCredentials } from "../api/client";
-import type { Me } from "../api/types";
+import { api, clearToken, hasToken, saveToken } from "../api/client";
+import type { LoginResponse, Me } from "../api/types";
 
 type AuthState = {
   user: Me | null;
@@ -25,7 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    if (!hasCredentials()) {
+    if (!hasToken()) {
       setUser(null);
       setLoading(false);
       return;
@@ -34,7 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const me = await api<Me>("/api/me");
       setUser(me);
     } catch {
-      clearCredentials();
+      clearToken();
       setUser(null);
     } finally {
       setLoading(false);
@@ -46,18 +46,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const login = useCallback(async (email: string, password: string) => {
-    saveCredentials(email, password);
+    const res = await api<LoginResponse>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+    saveToken(res.accessToken);
     try {
       const me = await api<Me>("/api/me");
       setUser(me);
     } catch (error) {
-      clearCredentials();
+      clearToken();
       throw error;
     }
   }, []);
 
   const logout = useCallback(() => {
-    clearCredentials();
+    if (hasToken()) {
+      void api<void>("/api/auth/logout", { method: "POST" }).catch(() => {});
+    }
+    clearToken();
     setUser(null);
   }, []);
 

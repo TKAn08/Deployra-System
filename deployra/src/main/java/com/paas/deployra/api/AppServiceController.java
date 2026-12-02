@@ -12,6 +12,7 @@ import com.paas.deployra.runtime.ContainerRuntime;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -129,10 +130,10 @@ public class AppServiceController {
      * Liệt kê tất cả service trong 1 project.
      */
     @GetMapping("/api/projects/{projectId}/services")
-    public List<ServiceResponse> listByProject(@PathVariable Long projectId) {
-        if (!projects.existsById(projectId)) {
-            throw new NotFoundException("Không tìm thấy project với id: " + projectId);
-        }
+    public List<ServiceResponse> listByProject(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long projectId) {
+        requireProject(projectId, authUserId);
         return services.findByProjectIdAndDeletedAtIsNull(projectId).stream()
                 .map(s -> ServiceResponse.from(s, baseDomain))
                 .toList();
@@ -144,11 +145,10 @@ public class AppServiceController {
     @PostMapping("/api/projects/{projectId}/services")
     @Transactional
     public ResponseEntity<ServiceResponse> create(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long projectId,
             @RequestBody CreateServiceRequest req) {
-        Project project = projects.findById(projectId)
-                .filter(p -> p.getDeletedAt() == null)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy project với id: " + projectId));
+        Project project = requireProject(projectId, authUserId);
 
         if (req == null || req.name() == null || req.name().isBlank()) {
             throw new InvalidRequestException("Tên service không được để trống");
@@ -194,8 +194,10 @@ public class AppServiceController {
      * Xem thông tin chi tiết của 1 service.
      */
     @GetMapping("/api/services/{serviceId}")
-    public ServiceResponse get(@PathVariable Long serviceId) {
-        AppService s = findService(serviceId);
+    public ServiceResponse get(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long serviceId) {
+        AppService s = findService(serviceId, authUserId);
         return ServiceResponse.from(s, baseDomain);
     }
 
@@ -204,8 +206,11 @@ public class AppServiceController {
      */
     @PutMapping("/api/services/{serviceId}")
     @Transactional
-    public ServiceResponse update(@PathVariable Long serviceId, @RequestBody UpdateServiceRequest req) {
-        AppService s = findService(serviceId);
+    public ServiceResponse update(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long serviceId,
+            @RequestBody UpdateServiceRequest req) {
+        AppService s = findService(serviceId, authUserId);
 
         if (req.name() != null && !req.name().isBlank()) {
             s.setName(req.name().trim());
@@ -241,8 +246,10 @@ public class AppServiceController {
      */
     @DeleteMapping("/api/services/{serviceId}")
     @Transactional
-    public ResponseEntity<Void> delete(@PathVariable Long serviceId) {
-        AppService s = findService(serviceId);
+    public ResponseEntity<Void> delete(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long serviceId) {
+        AppService s = findService(serviceId, authUserId);
 
         try {
             runtime.remove(s);
@@ -261,11 +268,13 @@ public class AppServiceController {
     @PostMapping("/api/services/{serviceId}/start")
     @Transactional
     public ResponseEntity<Map<String, Object>> start(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @RequestParam(required = false) Long userId) {
-        AppService s = findService(serviceId);
+        AppService s = findService(serviceId, authUserId);
 
-        Long ownerId = (userId != null) ? userId : (s.getProject().getOwner() != null ? s.getProject().getOwner().getId() : null);
+        Long ownerId = authUserId != null ? authUserId
+                : (userId != null ? userId : (s.getProject().getOwner() != null ? s.getProject().getOwner().getId() : null));
         if (ownerId != null) {
             entitlements.requireCanStartService(ownerId, s);
         }
@@ -292,10 +301,12 @@ public class AppServiceController {
     @PostMapping("/api/services/{serviceId}/stop")
     @Transactional
     public ResponseEntity<Map<String, Object>> stop(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @RequestParam(required = false) Long userId) {
-        AppService s = findService(serviceId);
-        Long ownerId = (userId != null) ? userId : (s.getProject().getOwner() != null ? s.getProject().getOwner().getId() : null);
+        AppService s = findService(serviceId, authUserId);
+        Long ownerId = authUserId != null ? authUserId
+                : (userId != null ? userId : (s.getProject().getOwner() != null ? s.getProject().getOwner().getId() : null));
 
         if (s.getType() == AppService.Type.DATABASE) {
             dbService.stop(ownerId, serviceId);
@@ -318,10 +329,12 @@ public class AppServiceController {
     @PostMapping("/api/services/{serviceId}/restart")
     @Transactional
     public ResponseEntity<Map<String, Object>> restart(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @RequestParam(required = false) Long userId) {
-        AppService s = findService(serviceId);
-        Long ownerId = (userId != null) ? userId : (s.getProject().getOwner() != null ? s.getProject().getOwner().getId() : null);
+        AppService s = findService(serviceId, authUserId);
+        Long ownerId = authUserId != null ? authUserId
+                : (userId != null ? userId : (s.getProject().getOwner() != null ? s.getProject().getOwner().getId() : null));
 
         if (s.getType() == AppService.Type.DATABASE) {
             dbService.stop(ownerId, serviceId);
@@ -353,9 +366,10 @@ public class AppServiceController {
      */
     @GetMapping("/api/services/{serviceId}/logs")
     public ResponseEntity<Map<String, Object>> logs(
+            @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId,
             @RequestParam(defaultValue = "100") int tailLines) {
-        AppService s = findService(serviceId);
+        AppService s = findService(serviceId, authUserId);
         String logContent = runtime.logs(s, tailLines);
 
         return ResponseEntity.ok(Map.of(
@@ -370,8 +384,10 @@ public class AppServiceController {
      * Lấy metrics thời gian thực (CPU %, RAM MB) của container.
      */
     @GetMapping("/api/services/{serviceId}/metrics")
-    public ResponseEntity<ServiceMetricsResponse> metrics(@PathVariable Long serviceId) {
-        AppService s = findService(serviceId);
+    public ResponseEntity<ServiceMetricsResponse> metrics(
+            @AuthenticationPrincipal Long authUserId,
+            @PathVariable Long serviceId) {
+        AppService s = findService(serviceId, authUserId);
         ContainerRuntime.ContainerStats stats = runtime.stats(s);
 
         long memoryMb = stats.memoryBytes() / (1024 * 1024);
@@ -385,7 +401,18 @@ public class AppServiceController {
         ));
     }
 
-    private AppService findService(Long serviceId) {
+    private Project requireProject(Long projectId, Long authUserId) {
+        return projects.findById(projectId)
+                .filter(p -> p.getDeletedAt() == null)
+                .filter(p -> authUserId == null || (p.getOwner() != null && p.getOwner().getId().equals(authUserId)))
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy project với id: " + projectId));
+    }
+
+    private AppService findService(Long serviceId, Long authUserId) {
+        if (authUserId != null) {
+            return services.findByIdAndProjectOwnerIdAndDeletedAtIsNull(serviceId, authUserId)
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy service với id: " + serviceId));
+        }
         return services.findById(serviceId)
                 .filter(s -> s.getDeletedAt() == null)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy service với id: " + serviceId));

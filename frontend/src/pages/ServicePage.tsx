@@ -37,17 +37,25 @@ export function ServicePage() {
   const [service, setService] = useState<ServiceDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const { deployment, error: logError } = useBuildLog(serviceId, refreshKey);
   const logRef = useRef<HTMLPreElement>(null);
+
+  async function loadService(id: string) {
+    try {
+      const data = await api<ServiceDetail>(`/api/services/${id}`);
+      setService(data);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Không tải được service");
+    }
+  }
 
   useEffect(() => {
     if (!serviceId) {
       return;
     }
-    void api<ServiceDetail>(`/api/services/${serviceId}`)
-      .then(setService)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không tải được service"));
+    void loadService(serviceId);
   }, [serviceId]);
 
   // Tự cuộn log xuống dòng mới nhất
@@ -74,7 +82,23 @@ export function ServicePage() {
     }
   }
 
-  const serviceUrl = service ? `https://${service.slug}.${BASE_DOMAIN}` : "";
+  async function control(action: "start" | "stop" | "restart") {
+    if (!serviceId) {
+      return;
+    }
+    setActionBusy(true);
+    setError(null);
+    try {
+      await api(`/api/services/${serviceId}/${action}`, { method: "POST" });
+      await loadService(serviceId);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : `Không ${action} được service`);
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  const serviceUrl = service ? (service.accessUrl ?? `https://${service.slug}.${BASE_DOMAIN}`) : "";
 
   if (!service) {
     return error ? <p className="error">{error}</p> : <p className="muted">Đang tải...</p>;
@@ -93,12 +117,23 @@ export function ServicePage() {
         </div>
         <div className="btn-row">
           <span className={`status ${service.status}`}>{service.status}</span>
-          <button className="btn" type="button" disabled={busy} onClick={() => void deploy()}>
+          <button className="btn" type="button" disabled={busy || actionBusy} onClick={() => void deploy()}>
             {busy ? "Đang xếp hàng..." : "Deploy"}
           </button>
-          <button className="btn secondary" type="button" disabled title="Chờ deploy engine">
-            Stop (chờ deploy engine)
-          </button>
+          {service.status === "RUNNING" ? (
+            <>
+              <button className="btn secondary" type="button" disabled={actionBusy} onClick={() => void control("restart")}>
+                Restart
+              </button>
+              <button className="btn danger" type="button" disabled={actionBusy} onClick={() => void control("stop")}>
+                Stop
+              </button>
+            </>
+          ) : (
+            <button className="btn secondary" type="button" disabled={actionBusy} onClick={() => void control("start")}>
+              Start
+            </button>
+          )}
         </div>
       </div>
       {error ? <p className="error">{error}</p> : null}

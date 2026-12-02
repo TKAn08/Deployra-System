@@ -107,6 +107,13 @@ public class ProjectBuildPreparer {
         return type;
     }
 
+    private void writeHealthCheckFile(Path sourceDir) throws IOException {
+        Files.writeString(
+                sourceDir.resolve("healthz.html"),
+                "OK",
+                StandardCharsets.UTF_8);
+    }
+
     /**
      * Nhận diện loại dự án dựa trên các file cấu hình ở thư mục gốc sourceDir.
      */
@@ -190,39 +197,13 @@ public class ProjectBuildPreparer {
     private void generateStaticHtmlDockerfile(
             AppService service, Path sourceDir, Consumer<String> logSink) {
         try {
-            String nginxConf = """
-                    server {
-                        listen 8080;
-                        server_name _;
-
-                        root /usr/share/nginx/html;
-                        index index.html index.htm;
-
-                        location = /healthz.html {
-                            access_log off;
-                            default_type text/plain;
-                            return 200 "OK";
-                        }
-
-                        location ~ /\\. {
-                            deny all;
-                        }
-
-                        location / {
-                            try_files $uri $uri/ =404;
-                        }
-                    }
-                    """;
-
-            Files.writeString(sourceDir.resolve(NGINX_CONF), nginxConf, StandardCharsets.UTF_8);
+            writeNginxConf(sourceDir, "=404");
 
             String dockerfile = """
                     FROM nginxinc/nginx-unprivileged:alpine
 
                     COPY --chown=101:101 %s /etc/nginx/conf.d/default.conf
                     COPY --chown=101:101 . /usr/share/nginx/html
-
-                    RUN printf "OK" > /usr/share/nginx/html/healthz.html
 
                     EXPOSE 8080
 
@@ -243,6 +224,34 @@ public class ProjectBuildPreparer {
             log.error("Không thể sinh Dockerfile Static HTML cho service {}: {}",
                     service.getId(), e.getMessage(), e);
         }
+    }
+
+    private void writeNginxConf(Path sourceDir, String fallbackTarget) throws IOException {
+        String indexDirective = "=404".equals(fallbackTarget) ? "index.html index.htm" : "index.html";
+        String nginxConf = """
+                server {
+                    listen 8080;
+                    server_name _;
+
+                    root /usr/share/nginx/html;
+                    index %s;
+
+                    location = /healthz.html {
+                        access_log off;
+                        default_type text/plain;
+                        return 200 "OK";
+                    }
+
+                    location ~ /\\. {
+                        deny all;
+                    }
+
+                    location / {
+                        try_files $uri $uri/ %s;
+                    }
+                }
+                """.formatted(indexDirective, fallbackTarget);
+        Files.writeString(sourceDir.resolve(NGINX_CONF), nginxConf, StandardCharsets.UTF_8);
     }
 
     /**
@@ -285,31 +294,7 @@ public class ProjectBuildPreparer {
                         """;
             }
 
-            String nginxConf = """
-                    server {
-                        listen 8080;
-                        server_name _;
-
-                        root /usr/share/nginx/html;
-                        index index.html;
-
-                        location = /healthz.html {
-                            access_log off;
-                            default_type text/plain;
-                            return 200 "OK";
-                        }
-
-                        location ~ /\\. {
-                            deny all;
-                        }
-
-                        location / {
-                            try_files $uri $uri/ /index.html;
-                        }
-                    }
-                    """;
-
-            Files.writeString(sourceDir.resolve(NGINX_CONF), nginxConf, StandardCharsets.UTF_8);
+            writeNginxConf(sourceDir, "/index.html");
 
             /*
              * COPY toàn bộ source vào builder trước khi cài dependencies để lockfile

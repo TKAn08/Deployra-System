@@ -166,19 +166,21 @@ public class DeploymentService implements DeploymentServiceInterface {
             throw new InvalidRequestException("Deployment này đang chạy (LIVE), không cần rollback");
         }
 
-        if (service.getProject() != null && service.getProject().getOwner() != null) {
-            entitlements.requireCanStartService(service.getProject().getOwner().getId(), service);
-        }
-
         Deployment saved = tx.execute(s -> {
-            deployments.findFirstByServiceIdAndStatusOrderByCreatedAtDesc(service.getId(), Status.QUEUED)
+            AppService managed = service.getId() != null
+                    ? services.findById(service.getId()).orElse(service)
+                    : service;
+            if (managed.getProject() != null && managed.getProject().getOwner() != null) {
+                entitlements.requireCanStartService(managed.getProject().getOwner().getId(), managed);
+            }
+            deployments.findFirstByServiceIdAndStatusOrderByCreatedAtDesc(managed.getId(), Status.QUEUED)
                     .ifPresent(old -> {
                         old.transitionTo(Status.CANCELLED, clock.instant());
                         old.setBuildLog(appendLine(old.getBuildLog(), "CANCELLED: bị huỷ bởi rollback mới"));
                         deployments.save(old);
                     });
             Deployment d = new Deployment();
-            d.setService(service);
+            d.setService(managed);
             d.setTrigger(Trigger.ROLLBACK);
             d.setSourceType(targetDeployment.getSourceType());
             d.setCommitSha(targetDeployment.getCommitSha());
@@ -197,18 +199,21 @@ public class DeploymentService implements DeploymentServiceInterface {
     }
 
     private Deployment doEnqueue(AppService service, Trigger trigger, SourceUpload upload) {
-        Long ownerId = service.getProject().getOwner().getId();
-        entitlements.requireCanStartService(ownerId, service);
         Deployment saved = tx.execute(s -> {
+            AppService managed = service.getId() != null
+                    ? services.findById(service.getId()).orElse(service)
+                    : service;
+            Long ownerId = managed.getProject().getOwner().getId();
+            entitlements.requireCanStartService(ownerId, managed);
             // Huỷ deploy QUEUED cũ nếu có
-            deployments.findFirstByServiceIdAndStatusOrderByCreatedAtDesc(service.getId(), Status.QUEUED)
+            deployments.findFirstByServiceIdAndStatusOrderByCreatedAtDesc(managed.getId(), Status.QUEUED)
                     .ifPresent(old -> {
                         old.transitionTo(Status.CANCELLED, clock.instant());
                         old.setBuildLog(appendLine(old.getBuildLog(), "CANCELLED: bị huỷ bởi deploy mới"));
                         deployments.save(old);
                     });
             Deployment d = new Deployment();
-            d.setService(service);
+            d.setService(managed);
             d.setTrigger(trigger);
             d.setStatus(Status.QUEUED);
             d.setUpload(upload);
@@ -305,7 +310,8 @@ public class DeploymentService implements DeploymentServiceInterface {
                 Path sourceDir = fetchSource(d, workDir, logSink);
                 saveIfChanged(d);
 
-                // Chuẩn bị biến .env cho build và tự sinh Dockerfile Nginx nếu là dự án Frontend
+                // Chuẩn bị biến .env cho build và tự sinh Dockerfile Nginx nếu là dự án
+                // Frontend
                 buildPreparer.prepare(svc, sourceDir, logSink);
 
                 if (!Files.isRegularFile(sourceDir.resolve(DOCKERFILE))) {
