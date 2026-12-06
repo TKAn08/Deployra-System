@@ -24,14 +24,14 @@ public class ServiceController {
     // đảm nhận (vị trí số 1). Giữ ở đây sẽ gây "Ambiguous handler methods mapped".
 
     @GetMapping("/{id}/deployments/latest")
-    public DeploymentDtos.View latest(@PathVariable Long id) {
-        return services.latestDeployment(id);
+    public DeploymentDtos.View latest(@PathVariable Long id, @AuthenticationPrincipal Long userId) {
+        return services.latestDeployment(id, userId);
     }
 
     @PostMapping("/{id}/deploy")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public DeploymentDtos.View deploy(@PathVariable Long id) {
-        return services.enqueueDeploy(id);
+    public DeploymentDtos.View deploy(@PathVariable Long id, @AuthenticationPrincipal Long userId) {
+        return services.enqueueDeploy(id, userId);
     }
     
 }
