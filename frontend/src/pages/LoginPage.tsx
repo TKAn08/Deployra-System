@@ -23,7 +23,7 @@ export function LoginPage() {
     setSubmitting(true);
     setError(null);
     try {
-      await login(email.trim(), password);
+      await login({ email: email.trim(), password });
       const from = (location.state as { from?: string } | null)?.from ?? "/projects";
       navigate(from, { replace: true });
     } catch (err) {

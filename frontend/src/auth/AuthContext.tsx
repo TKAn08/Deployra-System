@@ -8,12 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import { api, clearToken, hasToken, saveToken } from "../api/client";
-import type { LoginResponse, Me } from "../api/types";
+import type { LoginRequest, LoginResponse, MeResponse } from "../api/types";
 
 type AuthState = {
-  user: Me | null;
+  user: MeResponse | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (req: LoginRequest) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
 };
@@ -21,7 +21,7 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<Me | null>(null);
+  const [user, setUser] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -31,7 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      const me = await api<Me>("/api/me");
+      const me = await api<MeResponse>("/api/me");
       setUser(me);
     } catch {
       clearToken();
@@ -45,28 +45,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await api<LoginResponse>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
+  const login = async (req: LoginRequest) => {
+    const res = await api.post<LoginResponse>("/api/auth/login", req);
     saveToken(res.accessToken);
-    try {
-      const me = await api<Me>("/api/me");
-      setUser(me);
-    } catch (error) {
-      clearToken();
-      throw error;
-    }
-  }, []);
 
-  const logout = useCallback(() => {
-    if (hasToken()) {
-      void api<void>("/api/auth/logout", { method: "POST" }).catch(() => {});
+    const profile = await api.get<MeResponse>("/api/me");
+    setUser(profile);
+  };
+
+  const logout = async () => {
+    try {
+      await api.post("/api/auth/logout");
+    } finally {
+      clearToken();
+      setUser(null);
     }
-    clearToken();
-    setUser(null);
-  }, []);
+  };
 
   const value = useMemo(
     () => ({ user, loading, login, logout, refresh }),

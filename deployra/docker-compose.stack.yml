@@ -71,7 +71,6 @@ services:
       DDL_AUTO: ${DDL_AUTO:-update}
       DEPLOYRA_CRYPTO_KEY: ${DEPLOYRA_CRYPTO_KEY:-}
       DEPLOYRA_JWT_SECRET: ${DEPLOYRA_JWT_SECRET:-}
-      DEPLOYRA_ADMIN_EMAILS: ${DEPLOYRA_ADMIN_EMAILS:-demo@deployra.local}
       NODE_ALLOCATABLE_MB: ${NODE_ALLOCATABLE_MB:-3072}
       VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}

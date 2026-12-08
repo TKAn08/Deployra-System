@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { DeploymentView, ServiceDetail } from "../api/types";
+import type { ServiceDetail } from "../api/types";
 import { EnvVariablesCard } from "../components/EnvVariablesCard";
 import { SourceUploadCard } from "../components/SourceUploadCard";
 import { useBuildLog } from "../hooks/useBuildLog";
 
-const BASE_DOMAIN: string = import.meta.env.VITE_BASE_DOMAIN ?? "deployra.local";
+const BASE_DOMAIN: string =
+  import.meta.env.VITE_BASE_DOMAIN ?? "deployra.local";
 
 const STEPS = ["Xếp hàng", "Build", "Triển khai", "Hoạt động"];
 
 /** Suy ra bước hiện tại của thanh tiến trình từ trạng thái deployment. */
-function stepState(status: string | undefined): { index: number; failed: boolean } {
+function stepState(status: string | undefined): {
+  index: number;
+  failed: boolean;
+} {
   switch (status) {
     case "QUEUED":
       return { index: 0, failed: false };
@@ -38,8 +42,15 @@ export function ServicePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const { deployment, error: logError } = useBuildLog(serviceId, refreshKey);
+  const parsedServiceId = Number(serviceId);
+
+  const [deploymentId, setDeploymentId] = useState<number | null>(null);
+  const numericServiceId =
+    Number.isSafeInteger(parsedServiceId) && parsedServiceId > 0
+      ? parsedServiceId
+      : null;
+  const {logs, deployment, error: logError,
+  } = useBuildLog(numericServiceId, deploymentId);
   const logRef = useRef<HTMLPreElement>(null);
 
   async function loadService(id: string) {
@@ -64,7 +75,7 @@ export function ServicePage() {
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [deployment?.buildLog]);
+  }, [logs]);
 
   async function deploy() {
     if (!serviceId) {
@@ -73,10 +84,13 @@ export function ServicePage() {
     setBusy(true);
     setError(null);
     try {
-      await api<DeploymentView>(`/api/services/${serviceId}/deploy`, { method: "POST" });
-      setRefreshKey((key) => key + 1);
+      const result = await api.post<{ deploymentId: number }>(`/api/services/${serviceId}/deployments`,
+);
+      setDeploymentId(result.deploymentId);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không enqueue được deploy");
+      setError(
+        err instanceof ApiError ? err.message : "Không enqueue được deploy",
+      );
     } finally {
       setBusy(false);
     }
@@ -92,16 +106,24 @@ export function ServicePage() {
       await api(`/api/services/${serviceId}/${action}`, { method: "POST" });
       await loadService(serviceId);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : `Không ${action} được service`);
+      setError(
+        err instanceof ApiError ? err.message : `Không ${action} được service`,
+      );
     } finally {
       setActionBusy(false);
     }
   }
 
-  const serviceUrl = service ? (service.accessUrl ?? `https://${service.slug}.${BASE_DOMAIN}`) : "";
+  const serviceUrl = service
+    ? (service.accessUrl ?? `https://${service.slug}.${BASE_DOMAIN}`)
+    : "";
 
   if (!service) {
-    return error ? <p className="error">{error}</p> : <p className="muted">Đang tải...</p>;
+    return error ? (
+      <p className="error">{error}</p>
+    ) : (
+      <p className="muted">Đang tải...</p>
+    );
   }
 
   const { index, failed } = stepState(deployment?.status);
@@ -117,20 +139,40 @@ export function ServicePage() {
         </div>
         <div className="btn-row">
           <span className={`status ${service.status}`}>{service.status}</span>
-          <button className="btn" type="button" disabled={busy || actionBusy} onClick={() => void deploy()}>
+          <button
+            className="btn"
+            type="button"
+            disabled={busy || actionBusy}
+            onClick={() => void deploy()}
+          >
             {busy ? "Đang xếp hàng..." : "Deploy"}
           </button>
           {service.status === "RUNNING" ? (
             <>
-              <button className="btn secondary" type="button" disabled={actionBusy} onClick={() => void control("restart")}>
+              <button
+                className="btn secondary"
+                type="button"
+                disabled={actionBusy}
+                onClick={() => void control("restart")}
+              >
                 Restart
               </button>
-              <button className="btn danger" type="button" disabled={actionBusy} onClick={() => void control("stop")}>
+              <button
+                className="btn danger"
+                type="button"
+                disabled={actionBusy}
+                onClick={() => void control("stop")}
+              >
                 Stop
               </button>
             </>
           ) : (
-            <button className="btn secondary" type="button" disabled={actionBusy} onClick={() => void control("start")}>
+            <button
+              className="btn secondary"
+              type="button"
+              disabled={actionBusy}
+              onClick={() => void control("start")}
+            >
               Start
             </button>
           )}
@@ -141,7 +183,14 @@ export function ServicePage() {
       {deployment ? (
         <div className="card steps">
           {STEPS.map((label, i) => {
-            const cls = failed && i === index ? "fail" : i < index ? "done" : i === index ? "now" : "";
+            const cls =
+              failed && i === index
+                ? "fail"
+                : i < index
+                  ? "done"
+                  : i === index
+                    ? "now"
+                    : "";
             const mark = cls === "fail" ? "!" : cls === "done" ? "✓" : i + 1;
             return (
               <div key={label} className={`step ${cls}`}>
@@ -158,15 +207,20 @@ export function ServicePage() {
           {logError ? <p className="error">{logError}</p> : null}
           <div className="log-box">
             <div className="log-head">
-              <span>{deployment ? `Build log · lần deploy #${deployment.id}` : "Build log"}</span>
+              <span>
+                {deployment
+                  ? `Build log · lần deploy #${deployment.deploymentId}`
+                  : "Build log"}
+              </span>
               <span>{deployment?.status ?? "chưa có"}</span>
             </div>
             <pre ref={logRef} className="log">
-              {deployment?.buildLog || "Chưa có log. Bấm Deploy để xếp hàng."}
+              {logs || "Chưa có log. Bấm Deploy để xếp hàng."}
             </pre>
           </div>
           <p className="muted" style={{ marginTop: 10, fontSize: 12.5 }}>
-            Tự làm mới mỗi 1,5 giây khi trạng thái còn QUEUED / BUILDING / DEPLOYING.
+            Tự làm mới mỗi 1,5 giây khi trạng thái còn QUEUED / BUILDING /
+            DEPLOYING.
           </p>
         </div>
 
@@ -177,7 +231,12 @@ export function ServicePage() {
               <dt>Địa chỉ</dt>
               <dd>
                 {deployment?.status === "LIVE" ? (
-                  <a className="url" href={serviceUrl} target="_blank" rel="noreferrer">
+                  <a
+                    className="url"
+                    href={serviceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     {serviceUrl}
                   </a>
                 ) : (
@@ -215,9 +274,12 @@ export function ServicePage() {
         </aside>
       </div>
 
-      {service.type === "APP" && serviceId ? (
+      {service.type === "APP" && serviceId && numericServiceId !== null ? (
         <div className="two-even">
-          <SourceUploadCard serviceId={serviceId} onDeployed={() => setRefreshKey((key) => key + 1)} />
+          <SourceUploadCard
+            serviceId={numericServiceId}
+            onDeployed={setDeploymentId}
+          />
           <EnvVariablesCard serviceId={serviceId} />
         </div>
       ) : null}

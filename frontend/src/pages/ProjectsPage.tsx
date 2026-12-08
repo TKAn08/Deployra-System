@@ -54,7 +54,6 @@ export function ProjectsPage() {
       <div className="topbar">
         <div>
           <h1>Projects</h1>
-          <p className="muted page-sub">Mỗi project gom một hoặc nhiều service chạy cùng nhau.</p>
         </div>
         <button className="btn" type="button" onClick={() => setOpen(true)}>
           + Project mới

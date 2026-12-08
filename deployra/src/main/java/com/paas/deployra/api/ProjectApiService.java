@@ -1,6 +1,7 @@
 package com.paas.deployra.api;
 
 import com.paas.deployra.account.User;
+import com.paas.deployra.account.UserRepository;
 import com.paas.deployra.api.dto.ProjectDtos;
 import com.paas.deployra.api.dto.ServiceDtos;
 import com.paas.deployra.entitlement.EntitlementService;
@@ -20,33 +21,37 @@ public class ProjectApiService {
     private final ProjectRepository projects;
     private final AppServiceRepository services;
     private final EntitlementService entitlements;
-    private final CurrentUser currentUser;
+    private final UserRepository userRepository;
 
-    public ProjectApiService(ProjectRepository projects,
-                             AppServiceRepository services,
-                             EntitlementService entitlements,
-                             CurrentUser currentUser) {
+    public ProjectApiService(
+            ProjectRepository projects,
+            AppServiceRepository services,
+            EntitlementService entitlements,
+            UserRepository userRepository) {
         this.projects = projects;
         this.services = services;
         this.entitlements = entitlements;
-        this.currentUser = currentUser;
+        this.userRepository = userRepository;
     }
 
     @Transactional(readOnly = true)
-    public List<ProjectDtos.Summary> list() {
-        User owner = currentUser.require();
-        return projects.findByOwnerIdAndDeletedAtIsNullOrderByCreatedAtDesc(owner.getId()).stream()
+    public List<ProjectDtos.Summary> list(Long userId) {
+        if (userId == null) {
+            throw new ApiUnauthorizedException("Chưa đăng nhập");
+        }
+        return projects.findByOwnerIdAndDeletedAtIsNullOrderByCreatedAtDesc(userId)
+                .stream()
                 .map(project -> new ProjectDtos.Summary(
-                        project.getId(),
-                        project.getName(),
-                        project.getCreatedAt(),
-                        services.findByProjectIdAndDeletedAtIsNull(project.getId()).size()))
+                project.getId(),
+                project.getName(),
+                project.getCreatedAt(),
+                services.findByProjectIdAndDeletedAtIsNull(project.getId()).size()))
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public ProjectDtos.Detail get(Long id) {
-        Project project = requireOwned(id);
+    public ProjectDtos.Detail get(Long id, Long userId) {
+        Project project = requireOwned(id, userId);
         List<ServiceDtos.Summary> serviceViews = services.findByProjectIdAndDeletedAtIsNull(project.getId())
                 .stream()
                 .map(this::toSummary)
@@ -55,28 +60,42 @@ public class ProjectApiService {
     }
 
     @Transactional
-    public ProjectDtos.Summary create(ProjectDtos.CreateRequest request) {
-        User owner = currentUser.require();
-        entitlements.requireCanCreateProject(owner.getId());
+    public ProjectDtos.Summary create(Long userId, ProjectDtos.CreateRequest request) {
+        if (userId == null) {
+            throw new ApiUnauthorizedException("Chưa đăng nhập");
+        }
+
+        User owner = userRepository.findById(userId)
+                .filter(user -> Boolean.TRUE.equals(user.getIsActive()))
+                .orElseThrow(() -> new ApiUnauthorizedException(
+                "Tài khoản không tồn tại hoặc đã bị khóa"));
+
+        entitlements.requireCanCreateProject(userId);
+
         Project project = new Project();
         project.setOwner(owner);
         project.setName(request.name().trim());
         projects.save(project);
-        return new ProjectDtos.Summary(project.getId(), project.getName(), project.getCreatedAt(), 0);
+
+        return new ProjectDtos.Summary(
+                project.getId(), project.getName(), project.getCreatedAt(), 0);
     }
 
     @Transactional
-    public void delete(Long id) {
-        Project project = requireOwned(id);
+    public void delete(Long id, Long userId) {
+        Project project = requireOwned(id, userId);
         project.setDeletedAt(Instant.now());
         for (AppService service : services.findByProjectIdAndDeletedAtIsNull(project.getId())) {
             service.setDeletedAt(Instant.now());
         }
     }
 
-    Project requireOwned(Long id) {
-        User owner = currentUser.require();
-        return projects.findByIdAndOwnerIdAndDeletedAtIsNull(id, owner.getId())
+    Project requireOwned(Long projectId, Long userId) {
+        if (userId == null) {
+            throw new ApiUnauthorizedException("Chưa đăng nhập");
+        }
+
+        return projects.findByIdAndOwnerIdAndDeletedAtIsNull(projectId, userId)
                 .orElseThrow(() -> new ApiNotFoundException("Không tìm thấy project"));
     }
 

@@ -41,9 +41,14 @@ export function RegisterPage() {
       const cleanEmail = email.trim().toLowerCase();
       await api("/api/auth/register", {
         method: "POST",
-        body: JSON.stringify({ email: cleanEmail, password, firstName, lastName }),
+        body: JSON.stringify({
+          email: cleanEmail,
+          password,
+          firstName,
+          lastName,
+        }),
       });
-      await login(cleanEmail, password);
+      await login({ email: cleanEmail, password });
       navigate("/projects", { replace: true });
     } catch (err) {
       fail(
@@ -71,16 +76,24 @@ export function RegisterPage() {
           <h2>
             Tạo tài khoản và <em>deploy ngay hôm nay</em>
           </h2>
-          <p>Gói Free có sẵn khi đăng ký. Cần thêm tài nguyên thì nâng cấp bất cứ lúc nào trong trang Bảng giá.</p>
+          <p>
+            Gói Free có sẵn khi đăng ký. Cần thêm tài nguyên thì nâng cấp bất cứ
+            lúc nào trong trang Bảng giá.
+          </p>
         </div>
         <div className="float-card" style={{ right: 56, top: "16%" }}>
           <i className="dot" />
           portfolio-site · Đang chạy
         </div>
-        <div className="float-card" style={{ right: 150, top: "34%", animationDelay: "-2s" }}>
+        <div
+          className="float-card"
+          style={{ right: 150, top: "34%", animationDelay: "-2s" }}
+        >
           <span style={{ color: "#46e6a4" }}>✓</span> Deploy hoàn tất · 24 giây
         </div>
-        <span style={{ color: "#6f6ca6", fontSize: 12.5 }}>© 2026 Deployra</span>
+        <span style={{ color: "#6f6ca6", fontSize: 12.5 }}>
+          © 2026 Deployra
+        </span>
       </div>
       <div className="login-panel">
         <form
@@ -89,8 +102,18 @@ export function RegisterPage() {
           onSubmit={(event) => void onSubmit(event)}
         >
           <h1>Đăng ký</h1>
-          <p className="muted">Tạo tài khoản để bắt đầu quản lý project và service của bạn.</p>
-          <div className="field" style={{ marginTop: 20, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <p className="muted">
+            Tạo tài khoản để bắt đầu quản lý project và service của bạn.
+          </p>
+          <div
+            className="field"
+            style={{
+              marginTop: 20,
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 10,
+            }}
+          >
             <div>
               <label htmlFor="lastName">Họ</label>
               <input
@@ -136,7 +159,11 @@ export function RegisterPage() {
                 maxLength={72}
                 required
               />
-              <button className="pw-toggle" type="button" onClick={() => setShowPassword((value) => !value)}>
+              <button
+                className="pw-toggle"
+                type="button"
+                onClick={() => setShowPassword((value) => !value)}
+              >
                 {showPassword ? "Ẩn" : "Hiện"}
               </button>
             </div>
@@ -153,7 +180,11 @@ export function RegisterPage() {
             />
           </div>
           {error ? <p className="error">{error}</p> : null}
-          <button className={`btn${submitting ? " loading" : ""}`} type="submit" disabled={submitting}>
+          <button
+            className={`btn${submitting ? " loading" : ""}`}
+            type="submit"
+            disabled={submitting}
+          >
             Tạo tài khoản
           </button>
           <p className="login-hint">

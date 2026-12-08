@@ -1,13 +1,13 @@
 import { FormEvent, useEffect, useState } from "react";
 import { adminApi } from "../../api/admin";
 import { fetchOrMock } from "../../api/mock";
-import type { AdminKey, AdminOverride, AdminUser } from "../../api/types";
+import type { AdminEntitlementKey, AdminOverrideItem, AdminUserRow } from "../../api/types";
 import { mockKeys, mockUserDetail, mockUsers } from "../../mocks/admin";
 
 export function AdminOverridesPage() {
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [keys, setKeys] = useState<AdminKey[]>([]);
-  const [overrides, setOverrides] = useState<AdminOverride[]>([]);
+  const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [keys, setKeys] = useState<AdminEntitlementKey[]>([]);
+  const [overrides, setOverrides] = useState<AdminOverrideItem[]>([]);
   const [mocked, setMocked] = useState(false);
   const [userId, setUserId] = useState<number | null>(null);
   const [key, setKey] = useState("");
@@ -84,7 +84,7 @@ export function AdminOverridesPage() {
     }
   }
 
-  async function remove(o: AdminOverride) {
+  async function remove(o: AdminOverrideItem) {
     if (userId == null) {
       return;
     }

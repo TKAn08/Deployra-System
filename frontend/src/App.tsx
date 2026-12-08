@@ -13,7 +13,7 @@ import { ProjectsPage } from "./pages/ProjectsPage";
 import { QuotaPage } from "./pages/QuotaPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ServicePage } from "./pages/ServicePage";
-
+import { PaymentResult } from "./components/PaymentResult";
 function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
@@ -53,6 +53,7 @@ export function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route element={<AppLayout />}>
         <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/payment/result" element={<PaymentResult />} />
         <Route
           path="/projects"
           element={

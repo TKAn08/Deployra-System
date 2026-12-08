@@ -1,8 +1,8 @@
-import type { AdminKey, AdminOverview, AdminServiceRow, AdminUser, AdminUserDetail } from "../api/types";
+import type { AdminEntitlementKey, AdminOverview, AdminServiceRow, AdminUserRow, AdminUserDetail } from "../api/types";
 
 export const mockOverview: AdminOverview = { users: 3, projects: 5, runningServices: 2, failedServices: 1 };
 
-export const mockUsers: AdminUser[] = [
+export const mockUsers: AdminUserRow[] = [
   {
     id: 1,
     email: "demo@deployra.local",
@@ -57,7 +57,7 @@ export const mockServices: AdminServiceRow[] = [
   },
 ];
 
-export const mockKeys: AdminKey[] = [
+export const mockKeys: AdminEntitlementKey[] = [
   { code: "max_projects", description: "Số project", unit: "project" },
   { code: "max_total_memory_mb", description: "Tổng RAM", unit: "MB" },
   { code: "monthly_bandwidth_gb", description: "Bandwidth / tháng", unit: "GB" },

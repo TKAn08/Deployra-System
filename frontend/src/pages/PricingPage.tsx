@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { listAddons, listPlans, subscribePlan } from "../api/catalog";
+import { catalogApi } from "../api/catalog";
+import { formatMoney } from "../utils/money";
 import { ApiError } from "../api/client";
 import type { AddonView, PlanView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -35,21 +36,14 @@ function formatLimit(key: string, value: number | null | undefined) {
   if (value == null) {
     return "Không giới hạn";
   }
-  if (["custom_domains", "private_repos", "auto_deploy", "always_on"].includes(key)) {
+  if (
+    ["custom_domains", "private_repos", "auto_deploy", "always_on"].includes(
+      key,
+    )
+  ) {
     return value > 0 ? "Có" : "Không";
   }
   return String(value);
-}
-
-function formatPrice(plan: PlanView) {
-  const amount = Number(plan.price);
-  if (amount === 0) {
-    return "0đ";
-  }
-  if (plan.currency === "USD") {
-    return `$${amount.toFixed(0)} / ${plan.billingPeriodDays} ngày`;
-  }
-  return `${amount.toLocaleString("vi-VN")} ${plan.currency}`;
 }
 
 export function PricingPage() {
@@ -61,10 +55,14 @@ export function PricingPage() {
   const [subscribing, setSubscribing] = useState<string | null>(null);
 
   useEffect(() => {
-    void listPlans()
+     void catalogApi.getPlans()
       .then(setPlans)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Không tải được bảng giá"));
-    void listAddons()
+      .catch((err: unknown) =>
+        setError(
+          err instanceof Error ? err.message : "Không tải được bảng giá",
+        ),
+      );
+    void catalogApi.getAddons()
       .then(setAddons)
       .catch(() => setAddons([]));
   }, []);
@@ -77,12 +75,16 @@ export function PricingPage() {
     setSubscribing(plan.code);
     setError(null);
     try {
-      const res = await subscribePlan(plan.code);
+      const res = await catalogApi.subscribePlan(plan.code);
       if (res.paymentUrl) {
         window.location.href = res.paymentUrl;
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không tạo được giao dịch thanh toán");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Không tạo được giao dịch thanh toán",
+      );
     } finally {
       setSubscribing(null);
     }
@@ -93,7 +95,9 @@ export function PricingPage() {
       <div className="topbar">
         <div>
           <h1>Bảng giá</h1>
-          <p className="muted page-sub">Chọn gói phù hợp với dự án của bạn, nâng cấp bất cứ lúc nào.</p>
+          <p className="muted page-sub">
+            Chọn gói phù hợp với dự án của bạn, nâng cấp bất cứ lúc nào.
+          </p>
         </div>
       </div>
       {error ? <p className="error">{error}</p> : null}
@@ -101,10 +105,17 @@ export function PricingPage() {
         {plans.map((plan) => {
           const current = user?.planCode === plan.code;
           return (
-            <article key={plan.id} className={`card price-card ${plan.code === "starter" ? "featured" : ""}`}>
-              {plan.code === "starter" ? <span className="plan-pill">Phổ biến</span> : <p className="muted">{plan.code}</p>}
+            <article
+              key={plan.id}
+              className={`card price-card ${plan.code === "starter" ? "featured" : ""}`}
+            >
+              {plan.code === "starter" ? (
+                <span className="plan-pill">Phổ biến</span>
+              ) : (
+                <p className="muted">{plan.code}</p>
+              )}
               <h2 style={{ marginTop: 8 }}>{plan.name}</h2>
-              <div className="price">{formatPrice(plan)}</div>
+              <div className="price">{formatMoney(Number(plan.price), plan.currency)}</div>
               <ul className="limit-list">
                 {HIGHLIGHT.map((key) => (
                   <li key={key}>
@@ -114,9 +125,15 @@ export function PricingPage() {
                 ))}
               </ul>
               <button
-                className={current || Number(plan.price) === 0 ? "btn secondary" : "btn"}
+                className={
+                  current || Number(plan.price) === 0 ? "btn secondary" : "btn"
+                }
                 type="button"
-                disabled={current || Number(plan.price) === 0 || subscribing === plan.code}
+                disabled={
+                  current ||
+                  Number(plan.price) === 0 ||
+                  subscribing === plan.code
+                }
                 onClick={() => void subscribe(plan)}
                 style={{ width: "100%" }}
               >
@@ -152,8 +169,12 @@ export function PricingPage() {
                 <td>{addon.name}</td>
                 <td className="url">{addon.entitlementKey}</td>
                 <td>+{addon.delta}</td>
-                <td>{addon.validityType === "CALENDAR_MONTH" ? "Đến hết tháng" : `${addon.validityDays ?? 30} ngày`}</td>
-                <td>${Number(addon.price).toFixed(2)}</td>
+                <td>
+                  {addon.validityType === "CALENDAR_MONTH"
+                    ? "Đến hết tháng"
+                    : `${addon.validityDays ?? 30} ngày`}
+                </td>
+                <td>{formatMoney(Number(addon.price), "VND")}</td>
               </tr>
             ))}
           </tbody>

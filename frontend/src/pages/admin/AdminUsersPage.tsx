@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminApi } from "../../api/admin";
 import { fetchOrMock } from "../../api/mock";
-import type { AdminUser } from "../../api/types";
+import type { AdminUserRow } from "../../api/types";
 import { mockUsers } from "../../mocks/admin";
 
 export function AdminUsersPage() {
-  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [mocked, setMocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -24,7 +24,7 @@ export function AdminUsersPage() {
     void load();
   }, [load]);
 
-  async function toggle(user: AdminUser) {
+  async function toggle(user: AdminUserRow) {
     setError(null);
     if (mocked) {
       setUsers((list) => list.map((u) => (u.id === user.id ? { ...u, active: !u.active } : u)));

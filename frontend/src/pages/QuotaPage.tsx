@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api/client";
-import { listAddons } from "../api/catalog";
 import { fetchOrMock } from "../api/mock";
-import { getQuota, purchaseAddon } from "../api/quota";
+import { catalogApi } from "../api/catalog";
+import { quotaApi } from "../api/quota";
+import { formatMoney } from "../utils/money";
 import type { AddonView, QuotaLine, QuotaReport } from "../api/types";
 import { mockQuota } from "../mocks/quota";
 
@@ -34,10 +35,10 @@ export function QuotaPage() {
 
   const load = useCallback(async () => {
     try {
-      const result = await fetchOrMock(getQuota, mockQuota);
+      const result = await fetchOrMock(quotaApi.getQuota, mockQuota);
+      setAddons(await catalogApi.getAddons());
       setReport(result.data);
       setMocked(result.mocked);
-      setAddons(await listAddons());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không tải được hạn mức");
     }
@@ -55,7 +56,7 @@ export function QuotaPage() {
       if (mocked) {
         setMessage(`(mock) Đã giả lập mua "${addon.name}".`);
       } else {
-        const res = await purchaseAddon(addon.id);
+        const res = await quotaApi.purchaseAddon(addon.id);
         if (res.paymentUrl) {
           window.location.href = res.paymentUrl;
           return;
@@ -81,11 +82,16 @@ export function QuotaPage() {
         <div>
           <h1>Hạn mức</h1>
           <p className="muted page-sub">
-            Mức dùng trong kỳ thanh toán này · Gói hiện tại <span className="plan-pill">{report?.planName ?? "..."}</span>
+            Mức dùng trong kỳ thanh toán này · Gói hiện tại{" "}
+            <span className="plan-pill">{report?.planName ?? "..."}</span>
           </p>
         </div>
       </div>
-      {mocked ? <p className="notice">API /api/me/quota chưa có — đang hiện dữ liệu mock.</p> : null}
+      {mocked ? (
+        <p className="notice">
+          API /api/me/quota chưa có — đang hiện dữ liệu mock.
+        </p>
+      ) : null}
       {error ? <p className="error">{error}</p> : null}
       {message ? <p className="success">{message}</p> : null}
 
@@ -97,7 +103,8 @@ export function QuotaPage() {
               <div className="quota-head">
                 <span>{line.description}</span>
                 <strong>
-                  {line.used} / {line.unlimited ? "Không giới hạn" : line.limit} {line.unit}
+                  {line.used} / {line.unlimited ? "Không giới hạn" : line.limit}{" "}
+                  {line.unit}
                 </strong>
               </div>
               <div className={barClass(pct)}>
@@ -137,25 +144,36 @@ export function QuotaPage() {
       ) : null}
 
       <h2>Mua thêm</h2>
-      <p className="muted">Chỉ gói trả phí mới mua được add-on. Thanh toán qua cổng VNPay.</p>
+      <p className="muted">
+        Chỉ gói trả phí mới mua được add-on. Thanh toán qua cổng VNPay.
+      </p>
       <div className="addon-grid">
         {addons.map((addon) => (
           <article key={addon.id} className="card addon-card">
             <h3>{addon.name}</h3>
             <p className="muted" style={{ margin: 0 }}>
               +{addon.delta} {addon.entitlementKey} ·{" "}
-              {addon.validityType === "CALENDAR_MONTH" ? "đến hết tháng" : `${addon.validityDays ?? 30} ngày`}
+              {addon.validityType === "CALENDAR_MONTH"
+                ? "đến hết tháng"
+                : `${addon.validityDays ?? 30} ngày`}
             </p>
             <div className="price" style={{ fontSize: 24, margin: 0 }}>
-              ${Number(addon.price).toFixed(2)}
+              {formatMoney(Number(addon.price), "VND")}
             </div>
-            <button className="btn" type="button" disabled={buying === addon.id} onClick={() => void buy(addon)}>
+            <button
+              className="btn"
+              type="button"
+              disabled={buying === addon.id}
+              onClick={() => void buy(addon)}
+            >
               {buying === addon.id ? "Đang mua..." : "Mua"}
             </button>
           </article>
         ))}
       </div>
-      {addons.length === 0 ? <div className="empty">Chưa có add-on nào.</div> : null}
+      {addons.length === 0 ? (
+        <div className="empty">Chưa có add-on nào.</div>
+      ) : null}
     </section>
   );
 }

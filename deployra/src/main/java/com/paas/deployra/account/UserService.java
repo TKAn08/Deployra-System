@@ -8,6 +8,7 @@ import com.paas.deployra.api.dto.MeResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -19,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserService {
     private final UserRepository userRepository;
     
+    @Transactional(readOnly = true)
     public MeResponse getProfile(Long userId) {
     User user = userRepository.findById(userId)
             .orElseThrow(() -> new ResponseStatusException(

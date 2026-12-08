@@ -1,191 +1,241 @@
-export type LoginResponse = {
+// Auth
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
   accessToken: string;
   expiresIn: number;
-  role: string;
-};
+  role: "ROLE_USER" | "ROLE_ADMIN";
+}
 
-export type Me = {
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+}
+
+export interface RegisterResponse {
   id: number;
   email: string;
-  firstName: string | null;
-  lastName: string | null;
+}
+
+export interface MeResponse {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
   planCode: string;
   planName: string;
   admin: boolean;
-};
+}
 
-export type ProjectSummary = {
+// Project & Service
+export interface ProjectSummary {
   id: number;
   name: string;
+  ownerId: number;
   createdAt: string;
   serviceCount: number;
-};
+}
 
-export type ServiceSummary = {
+export interface ProjectServiceItem {
   id: number;
-  projectId: number;
   name: string;
   slug: string;
   type: "APP" | "DATABASE";
-  status: string;
-  repoUrl: string | null;
-  branch: string | null;
-  port: number | null;
+  status: "IDLE" | "RUNNING" | "SLEEPING" | "STOPPED" | "FAILED" | "SUSPENDED";
+  port: number;
   memoryMb: number;
-  createdAt: string;
-};
+}
 
-export type ProjectDetail = {
+export interface ProjectDetail {
   id: number;
   name: string;
+  ownerId: number;
   createdAt: string;
-  services: ServiceSummary[];
-};
+  services: ProjectServiceItem[];
+}
 
-export type ServiceDetail = {
+export interface ServiceDetail {
   id: number;
   projectId: number;
-  projectName: string;
   name: string;
   slug: string;
   type: "APP" | "DATABASE";
-  status: string;
-  repoUrl: string | null;
-  branch: string | null;
-  rootDir: string | null;
-  dockerfilePath: string | null;
-  port: number | null;
-  healthcheckPath: string | null;
+  status: "IDLE" | "RUNNING" | "SLEEPING" | "STOPPED" | "FAILED" | "SUSPENDED";
+  accessUrl?: string | null;
+  port: number;
+  healthcheckPath?: string | null;
   memoryMb: number;
   cpuMillicores: number;
-  accessUrl?: string | null;
-  suspendedReason: string | null;
-  lastActiveAt: string | null;
+  repoUrl?: string | null;
+  branch?: string | null;
+  lastActiveAt?: string | null;
   createdAt: string;
-};
+}
 
-export type DeploymentView = {
-  id: number;
-  status: string;
-  trigger: string;
+// Upload & Deployment
+export interface UploadResponse {
+  uploadId: string;
+  sizeBytes: number;
+  sha256: string;
+  expiresAt: string;
+}
+
+export interface DeploymentSummary {
+  deploymentId: number;
+  status:
+    | "QUEUED"
+    | "BUILDING"
+    | "DEPLOYING"
+    | "LIVE"
+    | "INACTIVE"
+    | "FAILED"
+    | "CANCELLED";
   sourceType: string;
-  commitSha: string | null;
-  image: string | null;
-  buildSeconds: number | null;
-  buildLog: string | null;
+  trigger: string;
+  buildSeconds?: number;
   createdAt: string;
-  finishedAt: string | null;
-};
+  startedAt?: string;
+  finishedAt?: string;
+}
 
-export type PlanView = {
+
+export interface DeploymentLogResponse {
+  deploymentId: number;
+  status: string;
+  commitSha: string | null;
+  createdAt: string;
+  buildSeconds: number | null;
+  finished: boolean;
+  log: string;
+  nextOffset: number;
+  moreLog: boolean;
+}
+
+// Quota & Catalog
+export type PlanLimit = Record<string, number | null>;
+
+export interface PlanView {
   id: number;
   code: string;
   name: string;
   price: number;
   currency: string;
   billingPeriodDays: number;
-  limits: Record<string, number | null>;
-};
+  limits: PlanLimit;
+}
 
-export type AddonView = {
+export interface AddonView {
   id: number;
   name: string;
   entitlementKey: string;
   delta: number;
-  validityType: "DAYS" | "CALENDAR_MONTH";
-  validityDays: number | null;
+  validityType: string;
+  validityDays: number;
   price: number;
-};
+}
 
-export type QuotaLine = {
+export interface QuotaLine {
   key: string;
   description: string;
   unit: string;
   unlimited: boolean;
   limit: number | null;
   used: number;
-};
+}
 
-export type QuotaAddon = {
+export interface ActiveAddon {
   id: number;
   name: string;
   entitlementKey: string;
   delta: number;
   expiresAt: string;
-};
+}
 
-export type QuotaReport = {
+export interface QuotaReport {
   planCode: string;
   planName: string;
   lines: QuotaLine[];
-  activeAddons: QuotaAddon[];
-};
+  activeAddons: ActiveAddon[];
+}
 
-export type PaymentResponse = {
+export interface QuotaWarning {
+  allocatedMb: number;
+  limitMb: number;
+  checkedAt: string;
+  deadline: string;
+}
+
+export interface SubscribeResponse {
   paymentId: number;
   planCode: string;
   amount: number;
   currency: string;
   status: string;
   paymentUrl: string;
-};
+}
 
-export type PurchaseResponse = {
+export interface PurchaseResponse {
   paymentId: number;
   addonId: number;
   expiresAt: string;
   amount: number;
   currency: string;
-  status?: string;
-  paymentUrl?: string;
-};
+  status: string;
+  paymentUrl: string;
+}
 
-export type AdminOverview = {
+// Admin
+export interface AdminOverview {
   users: number;
   projects: number;
   runningServices: number;
   failedServices: number;
-};
+}
 
-export type AdminUser = {
+export interface AdminUserRow {
   id: number;
   email: string;
-  firstName: string | null;
-  lastName: string | null;
+  firstName: string;
+  lastName: string;
   active: boolean;
   planCode: string;
   createdAt: string;
   admin: boolean;
-};
+}
 
-export type AdminOverride = {
-  id: number;
+export interface AdminUserDetail {
+  user: AdminUserRow;
+  overrides: AdminOverrideItem[];
+}
+
+export interface AdminOverrideItem {
+  id?: number;
   entitlementKey: string;
   limitValue: number | null;
-  reason: string | null;
-  expiresAt: string | null;
-};
+  reason?: string;
+  expiresAt?: string | null;
+}
 
-export type AdminUserDetail = {
-  user: AdminUser;
-  overrides: AdminOverride[];
-};
+export interface AdminEntitlementKey {
+  code: string;
+  description: string;
+  unit: string;
+}
 
-export type AdminServiceRow = {
+export interface AdminServiceRow {
   id: number;
   name: string;
   slug: string;
   ownerEmail: string;
   projectId: number;
   projectName: string;
-  type: "APP" | "DATABASE";
+  type: string;
   status: string;
-  suspendedReason: string | null;
+  suspendedReason?: string | null;
   memoryMb: number;
-};
-
-export type AdminKey = {
-  code: string;
-  description: string;
-  unit: string;
-};
+}

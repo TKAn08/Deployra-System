@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { ProjectDetail, ServiceSummary } from "../api/types";
+import type { ProjectDetail, ServiceDetail } from "../api/types";
 
 export function ProjectDetailPage() {
   const { projectId } = useParams();
@@ -37,7 +37,7 @@ export function ProjectDetailPage() {
     setCreating(true);
     setError(null);
     try {
-      const created = await api<ServiceSummary>(`/api/projects/${projectId}/services`, {
+      const created = await api<ServiceDetail>(`/api/projects/${projectId}/services`, {
         method: "POST",
         body: JSON.stringify({
           name,
@@ -75,7 +75,7 @@ export function ProjectDetailPage() {
   }
 
   const totalMemory = project.services.reduce((sum, service) => sum + service.memoryMb, 0);
-  const running = project.services.filter((s) => s.status === "RUNNING" || s.status === "LIVE").length;
+  const running = project.services.filter((s) => s.status === "RUNNING").length;
 
   return (
     <section>

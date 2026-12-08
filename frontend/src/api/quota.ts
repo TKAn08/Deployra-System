@@ -1,10 +1,16 @@
 import { api } from "./client";
-import type { PurchaseResponse, QuotaReport } from "./types";
+import { QuotaReport, QuotaWarning, PurchaseResponse } from "./types";
 
-export function getQuota() {
-  return api<QuotaReport>("/api/me/quota");
-}
-
-export function purchaseAddon(packageId: number) {
-  return api<PurchaseResponse>(`/api/me/addons/${packageId}/purchase`, { method: "POST" });
-}
+export const quotaApi = {
+  getQuota: (): Promise<QuotaReport> => api.get<QuotaReport>("/api/me/quota"),
+  getWarning: async (): Promise<QuotaWarning | null> => {
+    try {
+      const res = await api.get<QuotaWarning>("/api/me/quota/warning");
+      return res || null;
+    } catch {
+      return null;
+    }
+  },
+  purchaseAddon: (packageId: number): Promise<PurchaseResponse> =>
+    api.post<PurchaseResponse>(`/api/me/addons/${packageId}/purchase`),
+};

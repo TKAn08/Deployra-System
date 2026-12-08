@@ -50,6 +50,7 @@ function buildCrumbs(pathname: string): Crumb[] {
   }
   if (pathname.startsWith("/quota")) return [{ label: "Hạn mức" }];
   if (pathname.startsWith("/pricing")) return [{ label: "Bảng giá" }];
+  if (matchPath("/payment/result", pathname)) return [{ label: "Kết quả thanh toán" }];
   return [{ label: "Projects" }];
 }
 
