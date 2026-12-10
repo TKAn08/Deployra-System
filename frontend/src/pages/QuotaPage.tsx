@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import { listAddons } from "../api/catalog";
 import { fetchOrMock } from "../api/mock";
-import { getQuota, purchaseAddon } from "../api/quota";
-import type { AddonView, QuotaLine, QuotaReport } from "../api/types";
+import { getQuota, getRamWarning, purchaseAddon } from "../api/quota";
+import type { AddonView, QuotaLine, QuotaReport, RamWarning } from "../api/types";
 import { mockQuota } from "../mocks/quota";
 
 function percent(line: QuotaLine) {
@@ -26,6 +26,7 @@ function formatDate(iso: string) {
 
 export function QuotaPage() {
   const [report, setReport] = useState<QuotaReport | null>(null);
+  const [warning, setWarning] = useState<RamWarning | null>(null);
   const [mocked, setMocked] = useState(false);
   const [addons, setAddons] = useState<AddonView[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +39,9 @@ export function QuotaPage() {
       setReport(result.data);
       setMocked(result.mocked);
       setAddons(await listAddons());
+      if (!result.mocked) {
+        setWarning(await getRamWarning().catch(() => null));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không tải được hạn mức");
     }
@@ -86,6 +90,12 @@ export function QuotaPage() {
         </div>
       </div>
       {mocked ? <p className="notice">API /api/me/quota chưa có — đang hiện dữ liệu mock.</p> : null}
+      {warning ? (
+        <p className="error">
+          Cảnh báo RAM vượt hạn mức: đang dùng {warning.allocatedMb} MB / giới hạn {warning.limitMb} MB. Vui lòng tắt bớt
+          service hoặc mua thêm add-on trước {new Date(warning.deadline).toLocaleString("vi-VN")}.
+        </p>
+      ) : null}
       {error ? <p className="error">{error}</p> : null}
       {message ? <p className="success">{message}</p> : null}
 
@@ -147,7 +157,7 @@ export function QuotaPage() {
               {addon.validityType === "CALENDAR_MONTH" ? "đến hết tháng" : `${addon.validityDays ?? 30} ngày`}
             </p>
             <div className="price" style={{ fontSize: 24, margin: 0 }}>
-              ${Number(addon.price).toFixed(2)}
+              {Number(addon.price).toLocaleString("vi-VN")} VND
             </div>
             <button className="btn" type="button" disabled={buying === addon.id} onClick={() => void buy(addon)}>
               {buying === addon.id ? "Đang mua..." : "Mua"}

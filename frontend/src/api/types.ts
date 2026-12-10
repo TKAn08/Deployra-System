@@ -189,3 +189,33 @@ export type AdminKey = {
   description: string;
   unit: string;
 };
+
+export type RamWarning = {
+  allocatedMb: number;
+  limitMb: number;
+  checkedAt: string;
+  deadline: string;
+};
+
+export type DatabaseConnectionInfo = {
+  serviceId: number;
+  serviceName: string;
+  slug: string;
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  password: string;
+  databaseUrl: string;
+  status: string;
+  volumeBytes: number;
+};
+
+export type ServiceMetrics = {
+  serviceId: number;
+  serviceName: string;
+  slug: string;
+  cpuPercent: number;
+  memoryBytes: number;
+  memoryMb: number;
+};

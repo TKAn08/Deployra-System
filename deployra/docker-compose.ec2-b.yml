@@ -1,0 +1,46 @@
+name: deployra-ec2-b
+
+# Stack chạy trên EC2 B (Deployment Server): Traefik wildcard + mạng deployra-net cho các container user
+services:
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=deployra-net
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      # Chứng chỉ wildcard cho các app của người dùng: https://{slug}.BASE_DOMAIN
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:-admin@example.com}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.dnschallenge=true
+      - --certificatesresolvers.le.acme.dnschallenge.provider=${ACME_DNS_PROVIDER:-route53}
+      - --entrypoints.websecure.http.tls.certresolver=le
+      - --entrypoints.websecure.http.tls.domains[0].main=${BASE_DOMAIN:-apps.deployra.example.com}
+      - --entrypoints.websecure.http.tls.domains[0].sans=*.${BASE_DOMAIN:-apps.deployra.example.com}
+      # Prometheus metrics: Security Group của EC2 B chỉ mở cổng 9100 cho EC2 A
+      - --entrypoints.metrics.address=:9100
+      - --metrics.prometheus=true
+      - --metrics.prometheus.entrypoint=metrics
+      - --metrics.prometheus.addrouterslabels=true
+    environment:
+      AWS_REGION: ${AWS_REGION:-ap-southeast-1}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "9100:9100"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt_b:/letsencrypt
+    networks:
+      - deployra-net
+
+networks:
+  deployra-net:
+    name: deployra-net
+
+volumes:
+  letsencrypt_b:

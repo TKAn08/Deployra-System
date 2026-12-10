@@ -71,8 +71,13 @@ public class AppServiceController {
             Instant createdAt) {
 
         public static ServiceResponse from(AppService s, String baseDomain) {
+            return from(s, baseDomain, false);
+        }
+
+        public static ServiceResponse from(AppService s, String baseDomain, boolean tls) {
+            String scheme = tls ? "https://" : "http://";
             String domain = (s.getSlug() != null && baseDomain != null && !baseDomain.isBlank())
-                    ? "http://" + s.getSlug() + "." + baseDomain
+                    ? scheme + s.getSlug() + "." + baseDomain
                     : null;
             return new ServiceResponse(
                     s.getId(),
@@ -110,6 +115,25 @@ public class AppServiceController {
     private final ContainerRuntime runtime;
     private final DatabaseProvisionService dbService;
     private final String baseDomain;
+    private final boolean tls;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AppServiceController(
+            AppServiceRepository services,
+            ProjectRepository projects,
+            EntitlementService entitlements,
+            ContainerRuntime runtime,
+            DatabaseProvisionService dbService,
+            @Value("${deployra.runtime.base-domain:localhost}") String baseDomain,
+            @Value("${deployra.runtime.tls:false}") boolean tls) {
+        this.services = services;
+        this.projects = projects;
+        this.entitlements = entitlements;
+        this.runtime = runtime;
+        this.dbService = dbService;
+        this.baseDomain = baseDomain;
+        this.tls = tls;
+    }
 
     public AppServiceController(
             AppServiceRepository services,
@@ -117,13 +141,8 @@ public class AppServiceController {
             EntitlementService entitlements,
             ContainerRuntime runtime,
             DatabaseProvisionService dbService,
-            @Value("${deployra.runtime.base-domain:localhost}") String baseDomain) {
-        this.services = services;
-        this.projects = projects;
-        this.entitlements = entitlements;
-        this.runtime = runtime;
-        this.dbService = dbService;
-        this.baseDomain = baseDomain;
+            String baseDomain) {
+        this(services, projects, entitlements, runtime, dbService, baseDomain, false);
     }
 
     /**
@@ -135,7 +154,7 @@ public class AppServiceController {
             @PathVariable Long projectId) {
         requireProject(projectId, authUserId);
         return services.findByProjectIdAndDeletedAtIsNull(projectId).stream()
-                .map(s -> ServiceResponse.from(s, baseDomain))
+                .map(s -> ServiceResponse.from(s, baseDomain, tls))
                 .toList();
     }
 
@@ -187,7 +206,7 @@ public class AppServiceController {
         }
 
         AppService saved = services.save(service);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ServiceResponse.from(saved, baseDomain));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ServiceResponse.from(saved, baseDomain, tls));
     }
 
     /**
@@ -198,7 +217,7 @@ public class AppServiceController {
             @AuthenticationPrincipal Long authUserId,
             @PathVariable Long serviceId) {
         AppService s = findService(serviceId, authUserId);
-        return ServiceResponse.from(s, baseDomain);
+        return ServiceResponse.from(s, baseDomain, tls);
     }
 
     /**
@@ -238,7 +257,7 @@ public class AppServiceController {
         }
 
         AppService saved = services.save(s);
-        return ServiceResponse.from(saved, baseDomain);
+        return ServiceResponse.from(saved, baseDomain, tls);
     }
 
     /**

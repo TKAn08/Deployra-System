@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { DeploymentView, ServiceDetail } from "../api/types";
+import type { DeploymentView, ServiceDetail, ServiceMetrics } from "../api/types";
+import { DatabaseCard } from "../components/DatabaseCard";
 import { EnvVariablesCard } from "../components/EnvVariablesCard";
 import { SourceUploadCard } from "../components/SourceUploadCard";
 import { useBuildLog } from "../hooks/useBuildLog";
@@ -33,8 +34,10 @@ function formatTime(iso: string | null | undefined) {
 }
 
 export function ServicePage() {
-  const { serviceId } = useParams();
+  const { projectId, serviceId } = useParams();
   const [service, setService] = useState<ServiceDetail | null>(null);
+  const [metrics, setMetrics] = useState<ServiceMetrics | null>(null);
+  const [runtimeLogs, setRuntimeLogs] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
@@ -98,6 +101,26 @@ export function ServicePage() {
     }
   }
 
+  async function loadRuntimeInfo() {
+    if (!serviceId) {
+      return;
+    }
+    setActionBusy(true);
+    setError(null);
+    try {
+      const [logRes, metricRes] = await Promise.all([
+        api<{ logs: string }>(`/api/services/${serviceId}/logs?tailLines=100`),
+        api<ServiceMetrics>(`/api/services/${serviceId}/metrics`),
+      ]);
+      setRuntimeLogs(logRes.logs || "(Chưa có runtime log)");
+      setMetrics(metricRes);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không tải được runtime log/metrics");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
   const serviceUrl = service ? (service.accessUrl ?? `https://${service.slug}.${BASE_DOMAIN}`) : "";
 
   if (!service) {
@@ -117,9 +140,11 @@ export function ServicePage() {
         </div>
         <div className="btn-row">
           <span className={`status ${service.status}`}>{service.status}</span>
-          <button className="btn" type="button" disabled={busy || actionBusy} onClick={() => void deploy()}>
-            {busy ? "Đang xếp hàng..." : "Deploy"}
-          </button>
+          {service.type === "APP" ? (
+            <button className="btn" type="button" disabled={busy || actionBusy} onClick={() => void deploy()}>
+              {busy ? "Đang xếp hàng..." : "Deploy"}
+            </button>
+          ) : null}
           {service.status === "RUNNING" ? (
             <>
               <button className="btn secondary" type="button" disabled={actionBusy} onClick={() => void control("restart")}>
@@ -216,10 +241,41 @@ export function ServicePage() {
       </div>
 
       {service.type === "APP" && serviceId ? (
-        <div className="two-even">
-          <SourceUploadCard serviceId={serviceId} onDeployed={() => setRefreshKey((key) => key + 1)} />
-          <EnvVariablesCard serviceId={serviceId} />
-        </div>
+        <>
+          <div className="two-even">
+            <SourceUploadCard serviceId={serviceId} onDeployed={() => setRefreshKey((key) => key + 1)} />
+            <EnvVariablesCard serviceId={serviceId} />
+          </div>
+          <div className="card meta-card" style={{ marginTop: 20 }}>
+            <div className="topbar" style={{ marginBottom: 12 }}>
+              <div>
+                <h2>Runtime Container Logs & Metrics</h2>
+                <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+                  {metrics
+                    ? `CPU: ${metrics.cpuPercent.toFixed(1)}% · RAM: ${metrics.memoryMb} MB`
+                    : "Lấy log trực tiếp và thông số CPU/RAM từ Docker container đang chạy."}
+                </p>
+              </div>
+              <button className="btn secondary" type="button" disabled={actionBusy} onClick={() => void loadRuntimeInfo()}>
+                Làm mới Runtime
+              </button>
+            </div>
+            {runtimeLogs !== null ? (
+              <div className="log-box">
+                <div className="log-head">
+                  <span>Container stdout/stderr</span>
+                  <span>100 dòng gần nhất</span>
+                </div>
+                <pre className="log" style={{ maxHeight: 260 }}>
+                  {runtimeLogs}
+                </pre>
+              </div>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+      {service.type === "DATABASE" && projectId && serviceId ? (
+        <DatabaseCard projectId={projectId} serviceId={serviceId} onChanged={() => void loadService(serviceId)} />
       ) : null}
     </section>
   );

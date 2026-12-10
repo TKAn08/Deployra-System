@@ -3,6 +3,7 @@ package com.paas.deployra.storage;
 import com.paas.deployra.paas.SourceUpload;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -15,6 +16,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.regex.Pattern;
 
 @Component
+@ConditionalOnProperty(name = "deployra.storage.type", havingValue = "local", matchIfMissing = true)
 public class LocalSourceStorage implements SourceStorage {
 
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._/-]{0,299}");

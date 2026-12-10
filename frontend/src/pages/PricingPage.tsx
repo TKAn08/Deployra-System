@@ -153,7 +153,7 @@ export function PricingPage() {
                 <td className="url">{addon.entitlementKey}</td>
                 <td>+{addon.delta}</td>
                 <td>{addon.validityType === "CALENDAR_MONTH" ? "Đến hết tháng" : `${addon.validityDays ?? 30} ngày`}</td>
-                <td>${Number(addon.price).toFixed(2)}</td>
+                <td>{Number(addon.price).toLocaleString("vi-VN")} VND</td>
               </tr>
             ))}
           </tbody>

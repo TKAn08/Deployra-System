@@ -15,7 +15,7 @@ Thay các giá trị mẫu trước khi dùng: `ACCOUNT_ID`, `REGION` (ví dụ 
 | S3 | Lưu và đọc file zip mã nguồn do người dùng upload | Chỉ khi có `S3SourceStorage` |
 | ECR | Kéo / đẩy image riêng | Chưa, để sau |
 
-> **Ghi chú:** `S3SourceStorage` là **file Java mới, chưa được viết** ở task này. Hiện trong code mới có interface `storage/SourceStorage.java`. Nhóm S3 bên dưới chỉ là chuẩn bị sẵn, chưa cần gắn cho tới khi lớp đó có.
+> **Ghi chú:** `S3SourceStorage` đã được cài đặt tại `deployra/src/main/java/com/paas/deployra/storage/S3SourceStorage.java` (bật bằng `STORAGE_TYPE=s3`, `S3_BUCKET=<tên-bucket>`). Khi chạy mô hình **2 EC2**, hãy gắn policy S3 cho **EC2 A** (và EC2 B nếu Deployment Agent tự tải zip từ S3).
 
 ## 1. Trust policy (cho phép EC2 dùng role)
 

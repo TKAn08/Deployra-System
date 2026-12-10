@@ -1,19 +1,22 @@
 package com.paas.deployra.api;
 
-import com.paas.deployra.account.User;
 import com.paas.deployra.api.dto.DeploymentDtos;
 import com.paas.deployra.api.dto.ServiceDtos;
+import com.paas.deployra.common.InvalidRequestException;
 import com.paas.deployra.entitlement.EntitlementService;
 import com.paas.deployra.paas.AppService;
 import com.paas.deployra.paas.AppServiceRepository;
 import com.paas.deployra.paas.Deployment;
 import com.paas.deployra.paas.DeploymentRepository;
 import com.paas.deployra.paas.Project;
+import com.paas.deployra.paas.SourceUpload;
+import com.paas.deployra.paas.SourceUploadService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class ServiceApiService {
@@ -22,15 +25,26 @@ public class ServiceApiService {
     private final DeploymentRepository deployments;
     private final EntitlementService entitlements;
     private final ProjectApiService projects;
+    private final SourceUploadService sourceUploads;
+
+    @Autowired
+    public ServiceApiService(AppServiceRepository services,
+            DeploymentRepository deployments,
+            EntitlementService entitlements,
+            ProjectApiService projects,
+            SourceUploadService sourceUploads) {
+        this.services = services;
+        this.deployments = deployments;
+        this.entitlements = entitlements;
+        this.projects = projects;
+        this.sourceUploads = sourceUploads;
+    }
 
     public ServiceApiService(AppServiceRepository services,
             DeploymentRepository deployments,
             EntitlementService entitlements,
             ProjectApiService projects) {
-        this.services = services;
-        this.deployments = deployments;
-        this.entitlements = entitlements;
-        this.projects = projects;
+        this(services, deployments, entitlements, projects, null);
     }
 
     @Transactional
@@ -111,28 +125,33 @@ public class ServiceApiService {
     }
 
     /**
-     * Ghi một deployment vào hàng đợi. Engine (Người 1) chưa gắn nên log ghi rõ
-     * trạng thái chờ.
+     * Đẩy một yêu cầu deploy thật vào hàng đợi của {@link SourceUploadService}:
+     * ưu tiên repo GitHub nếu đã cấu hình, ngược lại dùng file zip của lần deploy
+     * gần nhất. Không bọc {@code @Transactional} để bản ghi commit xong trước khi
+     * worker nhận từ hàng đợi.
      */
-    @Transactional
     public DeploymentDtos.View enqueueDeploy(Long serviceId, Long userId) {
         AppService service = requireOwned(serviceId, userId);
         entitlements.requireCanBuild(userId);
         entitlements.requireCanStartService(userId, service);
 
-        Deployment deployment = new Deployment();
-        deployment.setService(service);
-        deployment.setStatus(Deployment.Status.QUEUED);
-        deployment.setTrigger(Deployment.Trigger.MANUAL);
-        deployment.setSourceType(service.getRepoUrl() == null || service.getRepoUrl().isBlank()
-                ? Deployment.SourceType.ZIP : Deployment.SourceType.GIT);
-        deployment.setBuildLog("""
-                [%s] Đã xếp hàng deploy cho service %s (%s).
-                Deploy engine chưa được gắn — Người 1 sẽ chuyển QUEUED → BUILDING → LIVE.
-                Frontend đang poll log mỗi 1,5 giây.
-                """.formatted(Instant.now(), service.getName(), service.getSlug()));
-        deployments.save(deployment);
-        return toView(deployment);
+        if (sourceUploads == null) {
+            throw new IllegalStateException("SourceUploadService chưa được cấu hình");
+        }
+
+        if (service.getRepoUrl() != null && !service.getRepoUrl().isBlank()) {
+            return toView(sourceUploads.deployFromGit(userId, serviceId));
+        }
+
+        Long latestUploadId = deployments.findByServiceIdOrderByCreatedAtDesc(serviceId).stream()
+                .map(Deployment::getUpload)
+                .filter(Objects::nonNull)
+                .map(SourceUpload::getId)
+                .findFirst()
+                .orElseThrow(() -> new InvalidRequestException(
+                        "Service chưa gắn repo GitHub hoặc chưa upload file .zip để deploy"));
+
+        return toView(sourceUploads.deployUpload(userId, serviceId, latestUploadId));
     }
 
     private AppService requireOwned(Long serviceId, Long userId) {
