@@ -9,22 +9,31 @@ exec > >(tee -a /var/log/deployra-ec2-a.log) 2>&1
 export DEBIAN_FRONTEND=noninteractive
 
 # ---------- SỬA CÁC GIÁ TRỊ NÀY TRƯỚC KHI DÙNG ----------
-REPO_URL="https://github.com/<org>/Deployra-System.git"
-REPO_BRANCH="main"
+REPO_URL="https://github.com/TKAn08/Deployra-System.git"
+REPO_BRANCH="trucmai-tich-hop"
 APP_DIR="/opt/deployra-system"
 
 EC2_B_PRIVATE_IP="10.0.1.20"
 S3_BUCKET="deployra-sources-bucket"
 AWS_REGION="ap-southeast-1"
 
-BASE_DOMAIN="apps.example.com"               # URL app user: https://{slug}.apps.example.com
-FRONTEND_DOMAIN="app.example.com"            # URL giao diện web
-APP_DOMAIN="api.example.com"                 # URL API (VNPay IPN gọi về đây)
+BASE_DOMAIN="deployra-apps.duckdns.org"        # URL app user: https://{slug}.deployra-apps.duckdns.org
+FRONTEND_DOMAIN="app.deployra-mgmt.duckdns.org" # URL giao diện web
+APP_DOMAIN="api.deployra-mgmt.duckdns.org"      # URL API (VNPay IPN gọi về đây)
 ACME_EMAIL="admin@example.com"
 
 VNPAY_TMN_CODE=""
 VNPAY_HASH_SECRET=""
 # ---------------------------------------------------------
+
+echo "==> [0/5] Tạo 2GB swap (tránh thiếu RAM khi build Docker trên t3.small)"
+if [ ! -f /swapfile ]; then
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
 
 echo "==> [1/5] Cài gói cơ bản"
 apt-get update -y

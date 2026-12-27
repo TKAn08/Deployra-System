@@ -9,12 +9,14 @@ exec > >(tee -a /var/log/deployra-ec2-b.log) 2>&1
 export DEBIAN_FRONTEND=noninteractive
 
 # ---------- SỬA CÁC GIÁ TRỊ NÀY TRƯỚC KHI DÙNG ----------
-REPO_URL="https://github.com/<org>/Deployra-System.git"
-REPO_BRANCH="main"
+REPO_URL="https://github.com/TKAn08/Deployra-System.git"
+REPO_BRANCH="trucmai-tich-hop"
 APP_DIR="/opt/deployra-system"
 
-BASE_DOMAIN="apps.example.com"
+BASE_DOMAIN="deployra-apps.duckdns.org"
 ACME_EMAIL="admin@example.com"
+ACME_DNS_PROVIDER="duckdns"
+DUCKDNS_TOKEN="dan-token-duckdns-vao-day"
 AWS_REGION="ap-southeast-1"
 # ---------------------------------------------------------
 
@@ -56,7 +58,8 @@ if [ ! -f .env ]; then
   cat > .env <<ENVFILE
 BASE_DOMAIN=${BASE_DOMAIN}
 ACME_EMAIL=${ACME_EMAIL}
-ACME_DNS_PROVIDER=route53
+ACME_DNS_PROVIDER=${ACME_DNS_PROVIDER}
+DUCKDNS_TOKEN=${DUCKDNS_TOKEN}
 AWS_REGION=${AWS_REGION}
 ENVFILE
   chmod 600 .env

@@ -17,16 +17,18 @@ services:
       - --certificatesresolvers.le.acme.email=${ACME_EMAIL:-admin@example.com}
       - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
       - --certificatesresolvers.le.acme.dnschallenge=true
-      - --certificatesresolvers.le.acme.dnschallenge.provider=${ACME_DNS_PROVIDER:-route53}
+      - --certificatesresolvers.le.acme.dnschallenge.provider=${ACME_DNS_PROVIDER:-duckdns}
+      - --certificatesresolvers.le.acme.dnschallenge.resolvers=1.1.1.1:53,8.8.8.8:53
       - --entrypoints.websecure.http.tls.certresolver=le
-      - --entrypoints.websecure.http.tls.domains[0].main=${BASE_DOMAIN:-apps.deployra.example.com}
-      - --entrypoints.websecure.http.tls.domains[0].sans=*.${BASE_DOMAIN:-apps.deployra.example.com}
+      - --entrypoints.websecure.http.tls.domains[0].main=${BASE_DOMAIN:-deployra-apps.duckdns.org}
+      - --entrypoints.websecure.http.tls.domains[0].sans=*.${BASE_DOMAIN:-deployra-apps.duckdns.org}
       # Prometheus metrics: Security Group của EC2 B chỉ mở cổng 9100 cho EC2 A
       - --entrypoints.metrics.address=:9100
       - --metrics.prometheus=true
       - --metrics.prometheus.entrypoint=metrics
       - --metrics.prometheus.addrouterslabels=true
     environment:
+      DUCKDNS_TOKEN: ${DUCKDNS_TOKEN:-}
       AWS_REGION: ${AWS_REGION:-ap-southeast-1}
     ports:
       - "80:80"
