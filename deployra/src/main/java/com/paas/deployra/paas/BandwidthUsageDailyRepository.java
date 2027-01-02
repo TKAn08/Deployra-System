@@ -11,7 +11,10 @@ public interface BandwidthUsageDailyRepository extends JpaRepository<BandwidthUs
 
     Optional<BandwidthUsageDaily> findByServiceIdAndUsageDate(Long serviceId, LocalDate usageDate);
 
-    /** Bandwidth cả tài khoản trong [from, to). Tính cả service đã xoá mềm vì lưu lượng đó đã phát sinh. */
+    /**
+     * Bandwidth cả tài khoản trong [from, to). Tính cả service đã xoá mềm vì
+     * lưu lượng đó đã phát sinh.
+     */
     @Query("""
             select coalesce(sum(b.bytesOut), 0L)
             from BandwidthUsageDaily b
@@ -20,4 +23,6 @@ public interface BandwidthUsageDailyRepository extends JpaRepository<BandwidthUs
               and b.usageDate < :to
             """)
     long sumBytesOut(@Param("userId") Long userId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+
 }

@@ -1,0 +1,137 @@
+name: deployra-ec2-a
+
+# Stack chạy trên EC2 A (Management Server): Postgres + Management Backend + Frontend Nginx + Traefik
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: deployra
+      POSTGRES_USER: ${DB_USER:-deployra}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-deployra}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - deployra-mgmt-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-deployra} -d deployra"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=deployra-mgmt-net
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:-admin@example.com}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge=true
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt_a:/letsencrypt
+    networks:
+      - deployra-mgmt-net
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/deployra
+      DB_USER: ${DB_USER:-deployra}
+      DB_PASSWORD: ${DB_PASSWORD:-deployra}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      DDL_AUTO: ${DDL_AUTO:-validate}
+      DEPLOYRA_CRYPTO_KEY: ${DEPLOYRA_CRYPTO_KEY}
+      DEPLOYRA_JWT_SECRET: ${DEPLOYRA_JWT_SECRET}
+      DEPLOYRA_JWT_EXPIRATION_SECONDS: ${DEPLOYRA_JWT_EXPIRATION_SECONDS:-3600}
+      # Kho lưu file .zip dùng chung giữa EC2 A và EC2 B qua AWS S3 (IAM Role)
+      STORAGE_TYPE: ${STORAGE_TYPE:-s3}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_PREFIX: ${S3_PREFIX:-prod}
+      AWS_REGION: ${AWS_REGION:-ap-southeast-1}
+      # Điều khiển Docker Engine trên EC2 B qua DOCKER_HOST (vd: tcp://<EC2_B_PRIVATE_IP>:2376)
+      DOCKER_HOST: ${DOCKER_HOST:-}
+      DOCKER_TLS_VERIFY: ${DOCKER_TLS_VERIFY:-}
+      DOCKER_CERT_PATH: ${DOCKER_CERT_PATH:-/certs/docker}
+      # Cấu hình runtime khớp với Traefik trên EC2 B
+      DEPLOYRA_RUNTIME_NETWORK: ${DEPLOYRA_RUNTIME_NETWORK:-deployra-net}
+      DEPLOYRA_RUNTIME_BASE_DOMAIN: ${BASE_DOMAIN:-apps.deployra.example.com}
+      DEPLOYRA_RUNTIME_ENTRYPOINT: ${RUNTIME_ENTRYPOINT:-websecure}
+      DEPLOYRA_RUNTIME_TLS: ${RUNTIME_TLS:-true}
+      DEPLOYRA_RUNTIME_CERT_RESOLVER: ${RUNTIME_CERT_RESOLVER:-le}
+      NODE_ALLOCATABLE_MB: ${NODE_ALLOCATABLE_MB:-3072}
+      # Đọc Prometheus metrics từ Traefik trên EC2 B qua Private IP
+      DEPLOYRA_BANDWIDTH_METRICS_URL: http://${EC2_B_PRIVATE_IP:-127.0.0.1}:9100/metrics
+      # VNPay Sandbox
+      VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
+      VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-https://app.deployra.example.com/pricing}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://app.deployra.example.com}
+      SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
+    volumes:
+      - ./data:/app/data
+      - ./certs/docker:/certs/docker:ro
+    networks:
+      - deployra-mgmt-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=deployra-mgmt-net
+      - traefik.http.routers.deployra-api.rule=Host(`${APP_DOMAIN:-api.deployra.example.com}`)
+      - traefik.http.routers.deployra-api.entrypoints=websecure
+      - traefik.http.routers.deployra-api.tls.certresolver=le
+      - traefik.http.routers.deployra-api.service=deployra-api
+      - traefik.http.services.deployra-api.loadbalancer.server.port=8080
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_BASE_DOMAIN: ${BASE_DOMAIN:-apps.deployra.example.com}
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      BACKEND_URL: http://app:8080
+    networks:
+      - deployra-mgmt-net
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=deployra-mgmt-net
+      - traefik.http.routers.deployra-fe.rule=Host(`${FRONTEND_DOMAIN:-app.deployra.example.com}`)
+      - traefik.http.routers.deployra-fe.entrypoints=websecure
+      - traefik.http.routers.deployra-fe.tls.certresolver=le
+      - traefik.http.routers.deployra-fe.service=deployra-fe
+      - traefik.http.services.deployra-fe.loadbalancer.server.port=80
+
+networks:
+  deployra-mgmt-net:
+    name: deployra-mgmt-net
+
+volumes:
+  pgdata:
+  letsencrypt_a:

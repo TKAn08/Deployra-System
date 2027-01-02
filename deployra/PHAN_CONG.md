@@ -31,7 +31,7 @@ Mục tiêu: nhận một service và một nguồn mã, chạy ra container có
 
 - [ ] Clone repo: chỉ `https`, theo branch hoặc commit SHA, chặn địa chỉ nội bộ (SSRF)
 - [ ] Giải nén zip an toàn: chống zip-slip, giới hạn dung lượng sau giải nén
-- [ ] `DockerContainerRuntime` (gợi ý thư viện docker-java): build, chạy với giới hạn RAM/CPU theo `memoryMb`/`cpuMillicores`, nhãn Traefik, healthcheck, dừng/bật/xoá, log, thống kê
+- [ ] `DockerContainerRuntime` (gợi ý dùng docketcli): build, chạy với giới hạn RAM/CPU theo `memoryMb`/`cpuMillicores`, nhãn Traefik, healthcheck, dừng/bật/xoá, log, thống kê
 - [ ] `DeploymentService`: hàng đợi và máy trạng thái `QUEUED → BUILDING → DEPLOYING → LIVE/FAILED`
   - Mỗi service chỉ 1 deploy chạy tại một thời điểm; deploy cũ đang chờ bị huỷ khi có deploy mới
   - Ghi `buildLog`, `buildSeconds`, `imageBytes`, `commitSha`
@@ -90,6 +90,19 @@ Mỗi người dùng mock cho hợp đồng chưa xong, đừng chờ nhau.
 | 4. Hoàn thiện | Webhook, dọn image | Admin override | EC2, Flyway, demo end-to-end |
 
 ## 8. Quy ước làm việc
+
+## 9. Rollback, dọn Image và viết test
+
+- [ ] **Rollback**: Thiết kế API `POST /api/deployments/{id}/rollback` để tạo deployment mới từ image cũ, cập nhật trạng thái, và ghi lại lịch sử rollback.
+- [ ] **Image Pruner**: Thêm class `ImagePruner` để xóa các image không còn được tham chiếu sau `deployments_retained` (cấu hình trong `application.yml`).
+- [ ] **Kiểm thử Rollback**: Viết `DeploymentRollbackTest` kiểm tra:
+  - Deploy thành công tạo image.
+  - Rollback tạo deployment mới với image cũ.
+  - Image cũ vẫn tồn tại sau rollback, nhưng các image cũ hơn được prune.
+- [ ] **Kiểm thử ImagePruner**: Viết `ImagePrunerTest` mô phỏng danh sách deployment, gọi `pruneService` và xác nhận các image cũ bị xóa.
+- [ ] **Mock ContainerRuntime**: Sử dụng Mockito để mock Docker CLI trong `DeploymentServiceTest` để không thực thi Docker thực.
+- [ ] **CI Integration**: Thêm các test mới vào `mvnw verify` và đảm bảo không có thất bại.
+- [ ] **Document**: Cập nhật `APIs.md` với endpoint rollback và mô tả quy trình prune.
 
 - Nhánh: `feature/<tên>-<việc>`, PR nhỏ (dưới khoảng 400 dòng), merge vào `main` khi được người khác duyệt
 - Review chéo: Người 1 duyệt Người 3, Người 3 duyệt Người 2, Người 2 duyệt Người 1
