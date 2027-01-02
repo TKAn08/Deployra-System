@@ -70,6 +70,19 @@ export function ProjectDetailPage() {
     }
   }
 
+  async function renameProject() {
+    const next = window.prompt("Tên mới của project", project?.name)?.trim();
+    if (!next) {
+      return;
+    }
+    try {
+      await api(`/api/projects/${projectId}`, { method: "PUT", body: JSON.stringify({ name: next }) });
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không đổi được tên project");
+    }
+  }
+
   if (!project) {
     return error ? <p className="error">{error}</p> : <p className="muted">Đang tải...</p>;
   }
@@ -84,9 +97,14 @@ export function ProjectDetailPage() {
           <h1>{project.name}</h1>
           <p className="muted page-sub">Các service trong project này.</p>
         </div>
-        <button className="btn" type="button" onClick={() => setOpen(true)}>
-          + Thêm service
-        </button>
+        <div className="btn-row">
+          <button className="btn secondary" type="button" onClick={() => void renameProject()}>
+            Đổi tên project
+          </button>
+          <button className="btn" type="button" onClick={() => setOpen(true)}>
+            + Thêm service
+          </button>
+        </div>
       </div>
       {error ? <p className="error">{error}</p> : null}
 

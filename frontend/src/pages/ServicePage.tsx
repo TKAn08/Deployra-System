@@ -4,6 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { DeploymentView, ServiceDetail, ServiceMetrics } from "../api/types";
 import { DatabaseCard } from "../components/DatabaseCard";
 import { EnvVariablesCard } from "../components/EnvVariablesCard";
+import { ServiceManageCards } from "../components/ServiceManageCards";
 import { SourceUploadCard } from "../components/SourceUploadCard";
 import { useBuildLog } from "../hooks/useBuildLog";
 
@@ -277,6 +278,13 @@ export function ServicePage() {
       {service.type === "DATABASE" && projectId && serviceId ? (
         <DatabaseCard projectId={projectId} serviceId={serviceId} onChanged={() => void loadService(serviceId)} />
       ) : null}
+      <ServiceManageCards
+        key={service.id}
+        service={service}
+        latestStatus={deployment?.status}
+        onSaved={() => void loadService(String(service.id))}
+        onRolledBack={() => setRefreshKey((key) => key + 1)}
+      />
     </section>
   );
 }
